@@ -1,8 +1,9 @@
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import {
   Card,
   CardContent,
@@ -43,7 +44,7 @@ export default async function InviteAcceptPage({
     return <InvalidInvitePage message="No invitation token was provided." />;
   }
 
-  const admin = (await import('@/lib/supabase/admin')).createAdminClient();
+  const admin = createAdminClient();
   const { data: invites } = await admin
     .from('pending_invites')
     .select('*')
@@ -57,35 +58,39 @@ export default async function InviteAcceptPage({
     );
   }
 
-  const cookieStore = await cookies();
-  const supabaseServer = (await import('@supabase/supabase-js')).createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      auth: { persistSession: false, detectSessionInUrl: false },
-      global: {
-        headers: {
-          cookie: cookieStore
-            .getAll()
-            .map((c) => `${c.name}=${c.value}`)
-            .join('; '),
-        },
-      },
-    },
-  );
-
-  const { data: userData } = await supabaseServer.auth.getUser();
-  const currentUser = userData?.user;
+  const supabase = await createClient();
+  const {
+    data: { user: currentUser },
+  } = await supabase.auth.getUser();
 
   if (!currentUser) {
-    redirect(`/login?redirect=/invite/accept?token=${token}`);
+    redirect(
+      `/login?redirect=${encodeURIComponent(`/invite/accept?token=${token}`)}`,
+    );
   }
 
-  await admin.from('journey_participants').insert({
-    journey_id: invite.journey_id,
-    user_id: currentUser.id,
-    role: 'participant',
-  });
+  if (currentUser.email?.toLowerCase() !== invite.invitee_email.toLowerCase()) {
+    return (
+      <InvalidInvitePage
+        message={`This invitation was sent to ${invite.invitee_email}. Sign in with that email to accept it.`}
+      />
+    );
+  }
+
+  const { error: joinError } = await admin.from('journey_participants').upsert(
+    {
+      journey_id: invite.journey_id,
+      user_id: currentUser.id,
+      role: 'participant',
+    },
+    { onConflict: 'journey_id,user_id', ignoreDuplicates: true },
+  );
+
+  if (joinError) {
+    return (
+      <InvalidInvitePage message="We couldn't add you to this trip. Please try the link again." />
+    );
+  }
 
   await admin.from('pending_invites').delete().eq('id', invite.id);
 

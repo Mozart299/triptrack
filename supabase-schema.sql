@@ -528,3 +528,200 @@ $$;
 -- Allow authenticated users to call the secure function (they still only
 -- receive rows if the function's membership check passes).
 GRANT EXECUTE ON FUNCTION public.get_journey_participants(UUID) TO authenticated;
+
+-- ---------------------------------------------------------------
+-- Permission fixes and pending invites (also in supabase/migrations/fix_activity_permissions_and_invites.sql)
+-- ---------------------------------------------------------------
+-- 1. Fix activity/expense INSERT policies: the old `WHERE journey_id = journey_id`
+--    compared the column to itself, letting any participant of any journey
+--    insert into every journey.
+-- 2. Only the activity creator or the journey owner may change or delete an
+--    activity (check-in, paid status, edits) and its per-participant costs.
+-- 3. Add pending_invites for people invited before they have an account.
+
+CREATE OR REPLACE FUNCTION public.is_journey_owner(p_journey_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+STABLE
+SET search_path = public
+AS $$
+  SELECT EXISTS(
+    SELECT 1 FROM public.journeys
+    WHERE id = p_journey_id AND user_id = auth.uid()
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_access_journey(p_journey_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+STABLE
+SET search_path = public
+AS $$
+  SELECT public.is_journey_owner(p_journey_id)
+    OR public.is_journey_participant(p_journey_id, auth.uid());
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_manage_activity(p_activity_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+STABLE
+SET search_path = public
+AS $$
+  SELECT EXISTS(
+    SELECT 1
+    FROM public.activities a
+    JOIN public.journeys j ON j.id = a.journey_id
+    WHERE a.id = p_activity_id
+      AND auth.uid() IN (a.user_id, j.user_id)
+  );
+$$;
+
+-- Activities
+DROP POLICY IF EXISTS "Users can create activities in their journeys" ON activities;
+CREATE POLICY "Users can create activities in their journeys"
+  ON activities FOR INSERT
+  WITH CHECK (
+    auth.uid() = user_id
+    AND public.can_access_journey(journey_id)
+  );
+
+DROP POLICY IF EXISTS "Users can update activities they created" ON activities;
+DROP POLICY IF EXISTS "Creators and journey owners can update activities" ON activities;
+CREATE POLICY "Creators and journey owners can update activities"
+  ON activities FOR UPDATE
+  USING (auth.uid() = user_id OR public.is_journey_owner(journey_id))
+  WITH CHECK (
+    public.can_access_journey(journey_id)
+    AND (auth.uid() = user_id OR public.is_journey_owner(journey_id))
+  );
+
+DROP POLICY IF EXISTS "Users can delete activities they created" ON activities;
+DROP POLICY IF EXISTS "Creators and journey owners can delete activities" ON activities;
+CREATE POLICY "Creators and journey owners can delete activities"
+  ON activities FOR DELETE
+  USING (auth.uid() = user_id OR public.is_journey_owner(journey_id));
+
+-- Expenses
+DROP POLICY IF EXISTS "Users can create expenses in their journeys" ON expenses;
+CREATE POLICY "Users can create expenses in their journeys"
+  ON expenses FOR INSERT
+  WITH CHECK (
+    auth.uid() = user_id
+    AND public.can_access_journey(journey_id)
+  );
+
+-- Activity participant costs
+DROP POLICY IF EXISTS "Users can create activity costs in their journeys" ON activity_participant_costs;
+CREATE POLICY "Users can create activity costs in their journeys"
+  ON activity_participant_costs FOR INSERT
+  WITH CHECK (public.can_manage_activity(activity_id));
+
+DROP POLICY IF EXISTS "Users can update activity costs in their journeys" ON activity_participant_costs;
+CREATE POLICY "Users can update activity costs in their journeys"
+  ON activity_participant_costs FOR UPDATE
+  USING (public.can_manage_activity(activity_id))
+  WITH CHECK (public.can_manage_activity(activity_id));
+
+DROP POLICY IF EXISTS "Users can delete activity costs in their journeys" ON activity_participant_costs;
+CREATE POLICY "Users can delete activity costs in their journeys"
+  ON activity_participant_costs FOR DELETE
+  USING (public.can_manage_activity(activity_id));
+
+-- Pending invites (written only by the invite edge function / accept page,
+-- which use the service role; owners can read them).
+-- An earlier, hand-made pending_invites table used `email` and a text token.
+-- Replace it with the shape the invite code expects (it held no rows).
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'pending_invites'
+      AND column_name = 'email'
+  ) THEN
+    DROP TABLE public.pending_invites;
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS pending_invites (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  journey_id UUID NOT NULL REFERENCES journeys(id) ON DELETE CASCADE,
+  invitee_email TEXT NOT NULL,
+  invited_by UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  token UUID NOT NULL UNIQUE DEFAULT uuid_generate_v4(),
+  UNIQUE(journey_id, invitee_email)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pending_invites_journey_id ON pending_invites(journey_id);
+
+ALTER TABLE pending_invites ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Journey owners can view pending invites" ON pending_invites;
+CREATE POLICY "Journey owners can view pending invites"
+  ON pending_invites FOR SELECT
+  USING (public.is_journey_owner(journey_id));
+
+-- ---------------------------------------------------------------
+-- Restricted profile visibility (also in supabase/migrations/restrict_profile_and_view_policies.sql)
+-- ---------------------------------------------------------------
+-- 1. Profiles were readable by everyone, including signed-out visitors, which
+--    exposed every user's name and email. Limit them to yourself and people
+--    you share a journey with.
+-- 2. Replace hand-made SELECT policies on journeys and activities with the
+--    ones defined in supabase-schema.sql.
+
+CREATE OR REPLACE FUNCTION public.shares_journey_with(p_user_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+STABLE
+SET search_path = public
+AS $$
+  SELECT EXISTS(
+    -- Journeys the caller belongs to, by participation or ownership...
+    SELECT 1
+    FROM (
+      SELECT journey_id FROM public.journey_participants WHERE user_id = auth.uid()
+      UNION
+      SELECT id FROM public.journeys WHERE user_id = auth.uid()
+    ) mine
+    -- ...that the other user also belongs to.
+    WHERE EXISTS (
+        SELECT 1 FROM public.journey_participants jp
+        WHERE jp.journey_id = mine.journey_id AND jp.user_id = p_user_id
+      )
+      OR EXISTS (
+        SELECT 1 FROM public.journeys j
+        WHERE j.id = mine.journey_id AND j.user_id = p_user_id
+      )
+  );
+$$;
+
+-- Profiles
+DROP POLICY IF EXISTS "Public profiles are viewable by everyone" ON profiles;
+DROP POLICY IF EXISTS "Users can view own and fellow travelers' profiles" ON profiles;
+CREATE POLICY "Users can view own and fellow travelers' profiles"
+  ON profiles FOR SELECT
+  TO authenticated
+  USING (auth.uid() = id OR public.shares_journey_with(id));
+
+-- Journeys
+DROP POLICY IF EXISTS "Users can view journeys they own or participate in" ON journeys;
+DROP POLICY IF EXISTS "Users can view their own journeys" ON journeys;
+CREATE POLICY "Users can view their own journeys"
+  ON journeys FOR SELECT
+  USING (
+    auth.uid() = user_id
+    OR public.is_journey_participant(id, auth.uid())
+  );
+
+-- Activities
+DROP POLICY IF EXISTS "Users can view activities for journeys they participate in" ON activities;
+DROP POLICY IF EXISTS "Users can view activities in their journeys" ON activities;
+CREATE POLICY "Users can view activities in their journeys"
+  ON activities FOR SELECT
+  USING (public.can_access_journey(journey_id));

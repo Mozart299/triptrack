@@ -1,9 +1,4 @@
-import {
-  CalendarClock,
-  Check,
-  CircleDollarSign,
-  MapPin,
-} from 'lucide-react';
+import { CalendarClock, Check, CircleDollarSign, MapPin } from 'lucide-react';
 import ActivityActions from '@/components/features/ActivityActions';
 import ActivityCostBreakdown from '@/components/features/ActivityCostBreakdown';
 import DeleteActivityButton from '@/components/features/DeleteActivityButton';
@@ -29,6 +24,7 @@ interface ActivityRowProps {
   journeyId: string;
   currency: string;
   completedItem?: boolean;
+  canManage: boolean;
 }
 
 export default function ActivityRow({
@@ -36,6 +32,7 @@ export default function ActivityRow({
   journeyId,
   currency,
   completedItem = false,
+  canManage,
 }: ActivityRowProps) {
   return (
     <Card className={completedItem ? 'opacity-70' : undefined}>
@@ -44,7 +41,9 @@ export default function ActivityRow({
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               {completedItem && <Check className="size-4 text-emerald-600" />}
-              <h3 className={`font-medium ${completedItem ? 'line-through' : ''}`}>
+              <h3
+                className={`font-medium ${completedItem ? 'line-through' : ''}`}
+              >
                 {activity.title}
               </h3>
               {activity.category && (
@@ -82,7 +81,11 @@ export default function ActivityRow({
 
             {activity.estimated_cost != null && !completedItem && (
               <div className="mt-2 text-sm">
-                <p className={activity.cost_paid ? 'line-through opacity-60' : ''}>
+                <p
+                  className={
+                    activity.cost_paid ? 'line-through opacity-60' : ''
+                  }
+                >
                   <CircleDollarSign className="mr-1 inline size-3.5 text-muted-foreground" />
                   Estimated: {formatCurrency(activity.estimated_cost, currency)}
                 </p>
@@ -107,22 +110,24 @@ export default function ActivityRow({
           </div>
         </div>
 
-        <div className="mt-3 flex gap-2">
-          {activity.estimated_cost != null && activity.estimated_cost > 0 && (
-            <MarkActivityPaid
-              activityId={activity.id}
-              initialPaidStatus={activity.cost_paid}
-            />
-          )}
-          {completedItem ? (
-            <>
-              <UndoCheckIn activityId={activity.id} />
-              <DeleteActivityButton activityId={activity.id} />
-            </>
-          ) : (
-            <ActivityActions activityId={activity.id} journeyId={journeyId} />
-          )}
-        </div>
+        {canManage && (
+          <div className="mt-3 flex gap-2">
+            {activity.estimated_cost != null && activity.estimated_cost > 0 && (
+              <MarkActivityPaid
+                activityId={activity.id}
+                initialPaidStatus={activity.cost_paid}
+              />
+            )}
+            {completedItem ? (
+              <>
+                <UndoCheckIn activityId={activity.id} />
+                <DeleteActivityButton activityId={activity.id} />
+              </>
+            ) : (
+              <ActivityActions activityId={activity.id} journeyId={journeyId} />
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

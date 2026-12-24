@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/card';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
+import { friendlyError } from '@/lib/errors';
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState('');
@@ -39,7 +40,12 @@ export default function ResetPasswordPage() {
     const { error } = await supabase.auth.updateUser({ password });
 
     if (error) {
-      setError(error.message);
+      setError(
+        friendlyError(
+          error,
+          "We couldn't update your password. Please try again.",
+        ),
+      );
       setLoading(false);
       return;
     }
@@ -57,7 +63,9 @@ export default function ResetPasswordPage() {
               <Plane className="size-5" />
             </div>
             <CardTitle className="text-2xl">Set new password</CardTitle>
-            <CardDescription>Choose a new password for your account.</CardDescription>
+            <CardDescription>
+              Choose a new password for your account.
+            </CardDescription>
           </CardHeader>
 
           <CardContent>

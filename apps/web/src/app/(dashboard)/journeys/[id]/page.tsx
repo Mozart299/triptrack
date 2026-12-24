@@ -236,6 +236,7 @@ export default async function JourneyDetailPage({
                     const scheduledAt = activity.scheduled_at
                       ? new Date(activity.scheduled_at)
                       : null;
+                    const canManage = isOwner || activity.user_id === user.id;
 
                     return (
                       <Card key={activity.id} size="sm">
@@ -328,30 +329,40 @@ export default async function JourneyDetailPage({
                             )}
                           </div>
 
-                          <Separator className="mb-2" />
-                          <div className="flex gap-2">
-                            {activity.estimated_cost &&
-                              activity.estimated_cost > 0 && (
-                                <MarkActivityPaid
+                          {canManage && (
+                            <>
+                              <Separator className="mb-2" />
+                              <div className="flex gap-2">
+                                {activity.estimated_cost != null &&
+                                  activity.estimated_cost > 0 && (
+                                    <MarkActivityPaid
+                                      activityId={activity.id}
+                                      initialPaidStatus={activity.cost_paid}
+                                    />
+                                  )}
+                                {!activity.completed_at &&
+                                  activity.scheduled_at &&
+                                  new Date(activity.scheduled_at) <= today && (
+                                    <CheckInButton activityId={activity.id} />
+                                  )}
+                                <Button
+                                  asChild
+                                  variant="ghost"
+                                  className="flex-1 min-h-[44px]"
+                                >
+                                  <Link
+                                    href={`/journeys/${id}/activities/${activity.id}/edit`}
+                                  >
+                                    <Pencil className="size-4" />
+                                    Edit
+                                  </Link>
+                                </Button>
+                                <DeleteActivityButton
                                   activityId={activity.id}
-                                  initialPaidStatus={activity.cost_paid}
                                 />
-                              )}
-                            {!activity.completed_at &&
-                              activity.scheduled_at &&
-                              new Date(activity.scheduled_at) <= today && (
-                                <CheckInButton activityId={activity.id} />
-                              )}
-                            <Button asChild variant="ghost" className="flex-1 min-h-[44px]">
-                              <Link
-                                href={`/journeys/${id}/activities/${activity.id}/edit`}
-                              >
-                                <Pencil className="size-4" />
-                                Edit
-                              </Link>
-                            </Button>
-                            <DeleteActivityButton activityId={activity.id} />
-                          </div>
+                              </div>
+                            </>
+                          )}
                         </CardContent>
                       </Card>
                     );

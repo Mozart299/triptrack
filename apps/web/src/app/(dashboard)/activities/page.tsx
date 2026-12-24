@@ -120,7 +120,8 @@ export default async function ActivitiesPage({
         parseDateOnly(a.start_date).getTime() -
         parseDateOnly(b.start_date).getTime(),
     )[0];
-  const journey = selectedJourney || activeJourney || nextJourney || journeys[0];
+  const journey =
+    selectedJourney || activeJourney || nextJourney || journeys[0];
 
   let activitiesQuery = supabase
     .from('activities')
@@ -137,6 +138,8 @@ export default async function ActivitiesPage({
   if (category) activitiesQuery = activitiesQuery.eq('category', category);
 
   const { data: activities } = await activitiesQuery;
+  const canManage = (activity: { user_id: string }) =>
+    activity.user_id === user.id || journey.user_id === user.id;
 
   let visibleActivities = activities ?? [];
 
@@ -168,7 +171,9 @@ export default async function ActivitiesPage({
     if (a.completed_at) return false;
     if (!a.scheduled_at) return false;
     const scheduledAt = new Date(a.scheduled_at);
-    return scheduledAt >= startOfLocalDay(now) && scheduledAt <= endOfLocalDay(now);
+    return (
+      scheduledAt >= startOfLocalDay(now) && scheduledAt <= endOfLocalDay(now)
+    );
   });
 
   const upcoming = visibleActivities.filter((a) => {
@@ -190,7 +195,10 @@ export default async function ActivitiesPage({
   );
   const needsAttention = missed.length + today.length;
   const upcomingGroups = groupActivitiesByDate(upcoming ?? [], 'scheduled_at');
-  const completedGroups = groupActivitiesByDate(completed ?? [], 'completed_at');
+  const completedGroups = groupActivitiesByDate(
+    completed ?? [],
+    'completed_at',
+  );
 
   return (
     <div className="container-app py-8">
@@ -239,10 +247,7 @@ export default async function ActivitiesPage({
         <Card>
           <CardContent className="py-3 text-center">
             <p className="text-lg font-semibold leading-tight">
-              {formatCurrency(
-                totalBudget,
-                journey.currency,
-              )}
+              {formatCurrency(totalBudget, journey.currency)}
             </p>
             <p className="text-xs text-muted-foreground">Budget</p>
           </CardContent>
@@ -261,6 +266,7 @@ export default async function ActivitiesPage({
                 activity={activity}
                 journeyId={journey.id}
                 currency={journey.currency}
+                canManage={canManage(activity)}
               />
             ))}
           </div>
@@ -276,6 +282,7 @@ export default async function ActivitiesPage({
                 key={activity.id}
                 activity={activity}
                 currency={journey.currency}
+                canManage={canManage(activity)}
               />
             ))}
           </div>
@@ -287,7 +294,13 @@ export default async function ActivitiesPage({
           <h2 className="text-lg font-semibold mb-3">Unscheduled</h2>
           <div className="space-y-3">
             {unscheduled.map((activity) => (
-              <ActivityRow key={activity.id} activity={activity} journeyId={journey.id} currency={journey.currency} />
+              <ActivityRow
+                key={activity.id}
+                activity={activity}
+                journeyId={journey.id}
+                currency={journey.currency}
+                canManage={canManage(activity)}
+              />
             ))}
           </div>
         </div>
@@ -308,6 +321,7 @@ export default async function ActivitiesPage({
                     activity={activity}
                     journeyId={journey.id}
                     currency={journey.currency}
+                    canManage={canManage(activity)}
                   />
                 ))}
               </div>
@@ -331,6 +345,7 @@ export default async function ActivitiesPage({
                     activity={activity}
                     journeyId={journey.id}
                     currency={journey.currency}
+                    canManage={canManage(activity)}
                     completedItem
                   />
                 ))}

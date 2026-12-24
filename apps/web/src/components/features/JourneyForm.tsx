@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { isErrorWithMessage } from '@/lib/errors';
+import { friendlyError } from '@/lib/errors';
 
 interface JourneyFormData {
   title: string;
@@ -137,7 +137,9 @@ export default function JourneyForm({
 
       router.refresh();
     } catch (err: unknown) {
-      setError(isErrorWithMessage(err) ? err.message : 'Failed to save journey');
+      setError(
+        friendlyError(err, "We couldn't save this journey. Please try again."),
+      );
       setLoading(false);
     }
   };

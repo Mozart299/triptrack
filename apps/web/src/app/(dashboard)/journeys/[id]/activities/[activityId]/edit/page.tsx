@@ -31,6 +31,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { friendlyError } from '@/lib/errors';
 
 interface EditActivityPageProps {
   params: Promise<{ id: string; activityId: string }>;
@@ -48,8 +49,11 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
   const [journeyCurrency, setJourneyCurrency] = useState('USD');
   const [currentUserId, setCurrentUserId] = useState<string | undefined>();
   const [initialData, setInitialData] = useState<ActivityFormData | null>(null);
-  const [initialParticipantCosts, setInitialParticipantCosts] = useState<ParticipantCost[]>([]);
-  const [initialSelectedParticipants, setInitialSelectedParticipants] = useState<string[]>([]);
+  const [initialParticipantCosts, setInitialParticipantCosts] = useState<
+    ParticipantCost[]
+  >([]);
+  const [initialSelectedParticipants, setInitialSelectedParticipants] =
+    useState<string[]>([]);
 
   useEffect(() => {
     params.then(async (p) => {
@@ -62,12 +66,19 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
       } = await supabase.auth.getUser();
       setCurrentUserId(user?.id);
 
-      const [{ data: journey }, { data: participantsData }, { data: activity, error: actErr }] =
-        await Promise.all([
-          supabase.from('journeys').select('currency').eq('id', p.id).single(),
-          supabase.rpc('get_journey_participants', { p_journey_id: p.id }),
-          supabase.from('activities').select('*').eq('id', p.activityId).single(),
-        ]);
+      const [
+        { data: journey },
+        { data: participantsData },
+        { data: activity, error: actErr },
+      ] = await Promise.all([
+        supabase
+          .from('journeys')
+          .select('currency, user_id')
+          .eq('id', p.id)
+          .single(),
+        supabase.rpc('get_journey_participants', { p_journey_id: p.id }),
+        supabase.from('activities').select('*').eq('id', p.activityId).single(),
+      ]);
 
       if (journey) setJourneyCurrency(journey.currency);
 
@@ -87,6 +98,11 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
       if (actErr || !activity) {
         setError('Activity not found');
         setLoadingActivity(false);
+        return;
+      }
+
+      if (user?.id !== activity.user_id && user?.id !== journey?.user_id) {
+        router.replace(`/journeys/${p.id}`);
         return;
       }
 
@@ -131,7 +147,7 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
 
       setLoadingActivity(false);
     });
-  }, [params]);
+  }, [params, router]);
 
   const handleSubmit = async (
     formData: ActivityFormData,
@@ -166,7 +182,12 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
       .eq('id', activityId);
 
     if (activityError) {
-      setError(activityError.message);
+      setError(
+        friendlyError(
+          activityError,
+          "We couldn't save your changes. Please try again.",
+        ),
+      );
       setLoading(false);
       return;
     }
@@ -192,7 +213,12 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
           .insert(costsToInsert);
 
         if (costsError) {
-          setError(`Activity updated but failed to save costs: ${costsError.message}`);
+          setError(
+            friendlyError(
+              costsError,
+              "Your changes were saved, but the cost split couldn't be updated. Please try again.",
+            ),
+          );
           setLoading(false);
           return;
         }
@@ -214,7 +240,12 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
       .eq('id', activityId);
 
     if (deleteError) {
-      toast.error(`Error deleting activity: ${deleteError.message}`);
+      toast.error(
+        friendlyError(
+          deleteError,
+          "We couldn't delete this activity. Please try again.",
+        ),
+      );
       setDeleting(false);
       return;
     }
@@ -279,13 +310,18 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
-                          <AlertDialogTitle>Delete this activity?</AlertDialogTitle>
+                          <AlertDialogTitle>
+                            Delete this activity?
+                          </AlertDialogTitle>
                           <AlertDialogDescription>
-                            This removes the activity from the journey and cannot be undone.
+                            This removes the activity from the journey and
+                            cannot be undone.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                          <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+                          <AlertDialogCancel disabled={deleting}>
+                            Cancel
+                          </AlertDialogCancel>
                           <AlertDialogAction
                             onClick={handleDelete}
                             disabled={deleting}

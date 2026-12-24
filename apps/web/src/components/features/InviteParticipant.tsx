@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CheckCircle2, UserPlus } from 'lucide-react';
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { isErrorWithMessage } from '@/lib/errors';
+import { friendlyError } from '@/lib/errors';
 
 interface InviteProps {
   journeyId: string;
@@ -63,17 +64,26 @@ export default function InviteParticipant({ journeyId }: InviteProps) {
       );
 
       if (error) {
+        // The function returns a user-facing message in its response body.
+        const body =
+          error instanceof FunctionsHttpError
+            ? await error.context.json().catch(() => null)
+            : null;
+        if (typeof body?.error === 'string') {
+          console.error(error);
+          setMessage({ text: body.error, type: 'error' });
+          return;
+        }
         throw error;
       }
 
-      if (data.error) {
-        setMessage({ text: data.error, type: 'error' });
-        setLoading(false);
-        return;
-      }
-
       // Success!
-      if (data.userExists) {
+      if (data.userExists && data.emailSent === false) {
+        setMessage({
+          text: "They've been added to the trip, but we couldn't send them an email. Let them know directly.",
+          type: 'success',
+        });
+      } else if (data.userExists) {
         setMessage({
           text: 'Invitation sent! They have been added to the trip and will receive an email.',
           type: 'success',
@@ -94,9 +104,10 @@ export default function InviteParticipant({ journeyId }: InviteProps) {
       }, 2000);
     } catch (err: unknown) {
       setMessage({
-        text: isErrorWithMessage(err)
-          ? err.message
-          : 'Failed to send invitation. Please try again.',
+        text: friendlyError(
+          err,
+          "We couldn't send the invitation. Please try again.",
+        ),
         type: 'error',
       });
     } finally {

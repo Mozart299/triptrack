@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { isErrorWithMessage } from '@/lib/errors';
+import { friendlyError } from '@/lib/errors';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,7 +45,12 @@ export default function ProfileForm({ initialName, email }: ProfileFormProps) {
       setSuccess(true);
       router.refresh();
     } catch (err: unknown) {
-      setError(isErrorWithMessage(err) ? err.message : 'Failed to update profile');
+      setError(
+        friendlyError(
+          err,
+          "We couldn't update your profile. Please try again.",
+        ),
+      );
     } finally {
       setLoading(false);
     }

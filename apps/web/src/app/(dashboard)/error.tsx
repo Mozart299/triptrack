@@ -13,7 +13,9 @@ export default function DashboardError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {}, [error]);
+  useEffect(() => {
+    console.error(error);
+  }, [error]);
 
   return (
     <div className="container-app py-16">
@@ -24,7 +26,8 @@ export default function DashboardError({
           </div>
           <h2 className="text-xl font-semibold">Something went wrong</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            This page ran into an error. You can try again or navigate elsewhere.
+            This page ran into an error. You can try again or navigate
+            elsewhere.
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Button onClick={reset}>Try Again</Button>

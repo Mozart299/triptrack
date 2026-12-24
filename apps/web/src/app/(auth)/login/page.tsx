@@ -17,6 +17,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
+import { safeRedirect } from '@/lib/redirect';
+import { friendlyError } from '@/lib/errors';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -38,10 +40,16 @@ export default function LoginPage() {
     });
 
     if (error) {
-      setError(error.message);
+      setError(
+        friendlyError(error, "We couldn't sign you in. Please try again."),
+      );
       setLoading(false);
     } else {
-      router.push('/dashboard');
+      router.push(
+        safeRedirect(
+          new URLSearchParams(window.location.search).get('redirect'),
+        ),
+      );
       router.refresh();
     }
   };
@@ -113,6 +121,17 @@ export default function LoginPage() {
                 Don't have an account?{' '}
                 <Link
                   href="/signup"
+                  onClick={(e) => {
+                    const redirect = new URLSearchParams(
+                      window.location.search,
+                    ).get('redirect');
+                    if (redirect) {
+                      e.preventDefault();
+                      router.push(
+                        `/signup?redirect=${encodeURIComponent(redirect)}`,
+                      );
+                    }
+                  }}
                   className="font-medium text-primary underline-offset-4 hover:underline"
                 >
                   Sign up

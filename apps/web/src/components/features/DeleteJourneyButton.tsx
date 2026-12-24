@@ -16,6 +16,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { friendlyError } from '@/lib/errors';
 
 export default function DeleteJourneyButton({
   journeyId,
@@ -36,7 +37,12 @@ export default function DeleteJourneyButton({
         .eq('id', journeyId);
 
       if (error) {
-        toast.error(`Error deleting journey: ${error.message}`);
+        toast.error(
+          friendlyError(
+            error,
+            "We couldn't delete this journey. Please try again.",
+          ),
+        );
         setIsDeleting(false);
         return;
       }

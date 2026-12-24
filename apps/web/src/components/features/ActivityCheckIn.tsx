@@ -15,11 +15,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 interface ActivityCheckInProps {
   activity: Activity;
   currency: string;
+  canManage: boolean;
 }
 
 export default function ActivityCheckIn({
   activity,
   currency,
+  canManage,
 }: ActivityCheckInProps) {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -102,15 +104,17 @@ export default function ActivityCheckIn({
             )}
           </div>
         </div>
-        <Button
-          onClick={handleCheckIn}
-          disabled={loading}
-          className="mt-4 w-full"
-          size="lg"
-        >
-          <Check className="size-4" />
-          {loading ? 'Checking in...' : 'Check In'}
-        </Button>
+        {canManage && (
+          <Button
+            onClick={handleCheckIn}
+            disabled={loading}
+            className="mt-4 w-full"
+            size="lg"
+          >
+            <Check className="size-4" />
+            {loading ? 'Checking in...' : 'Check In'}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

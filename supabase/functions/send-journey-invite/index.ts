@@ -41,11 +41,12 @@ serve(async (req) => {
     }
 
     // Parse request body
-    const { journeyId, inviteeEmail, inviterName }: InviteRequest = await req.json();
+    const { journeyId, inviteeEmail: rawInviteeEmail, inviterName }: InviteRequest = await req.json();
+    const inviteeEmail = rawInviteeEmail?.trim().toLowerCase();
 
     if (!journeyId || !inviteeEmail) {
       return new Response(
-        JSON.stringify({ error: 'journeyId and inviteeEmail are required' }),
+        JSON.stringify({ error: 'Please enter an email address.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -62,7 +63,7 @@ serve(async (req) => {
 
     if (!caller) {
       return new Response(
-        JSON.stringify({ error: 'You must be signed in to invite people' }),
+        JSON.stringify({ error: 'Your session has expired. Please sign in again.' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -76,7 +77,7 @@ serve(async (req) => {
 
     if (journeyError || !journey) {
       return new Response(
-        JSON.stringify({ error: 'Journey not found' }),
+        JSON.stringify({ error: "We couldn't find this trip." }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -84,7 +85,7 @@ serve(async (req) => {
     // Only the journey owner may add participants, matching the RLS policy on journey_participants.
     if (journey.user_id !== caller.id) {
       return new Response(
-        JSON.stringify({ error: 'Only the journey owner can invite people' }),
+        JSON.stringify({ error: 'Only the trip owner can invite people.' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -93,7 +94,7 @@ serve(async (req) => {
     const { data: existingProfile } = await supabase
       .from('profiles')
       .select('id, email, full_name')
-      .eq('email', inviteeEmail.toLowerCase())
+      .eq('email', inviteeEmail)
       .single();
 
     let emailSubject: string;
@@ -112,7 +113,7 @@ serve(async (req) => {
 
       if (existingParticipant) {
         return new Response(
-          JSON.stringify({ error: 'User is already a participant' }),
+          JSON.stringify({ error: "They're already on this trip." }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
@@ -188,7 +189,24 @@ serve(async (req) => {
       `;
       emailText = `You've been invited to ${journey.title}!\n\n${inviterText} has invited you to join their trip:\n\nTrip: ${journey.title}\nDestination: ${journey.destination}\nDates: ${startDate} - ${endDate}\n\nView the trip: ${appUrl}/journeys/${journeyId}`;
     } else {
-      // User doesn't exist - send signup invitation
+      // User doesn't exist - record a pending invite they can accept after signing up
+      const { data: pendingInvite, error: pendingError } = await supabase
+        .from('pending_invites')
+        .upsert(
+          { journey_id: journeyId, invitee_email: inviteeEmail, invited_by: caller.id },
+          { onConflict: 'journey_id,invitee_email' },
+        )
+        .select('token')
+        .single();
+
+      if (pendingError || !pendingInvite) {
+        throw pendingError ?? new Error('Failed to create invitation');
+      }
+
+      const acceptPath = encodeURIComponent(`/invite/accept?token=${pendingInvite.token}`);
+      const signupUrl = `${appUrl}/signup?email=${encodeURIComponent(inviteeEmail)}&redirect=${acceptPath}`;
+      const loginUrl = `${appUrl}/login?redirect=${acceptPath}`;
+
       emailSubject = `You've been invited to join TripTrack`;
       emailHtml = `
         <!DOCTYPE html>
@@ -220,12 +238,12 @@ serve(async (req) => {
                 <strong>Create your free account to join the trip!</strong>
               </p>
               <div style="text-align: center; margin: 30px 0;">
-                <a href="${appUrl}/signup?email=${encodeURIComponent(inviteeEmail)}&journey=${journeyId}" style="background: #667eea; color: white; padding: 14px 30px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block;">
+                <a href="${signupUrl}" style="background: #667eea; color: white; padding: 14px 30px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block;">
                   Sign Up & Join Trip
                 </a>
               </div>
               <p style="font-size: 14px; color: #6b7280; text-align: center; margin-top: 30px;">
-                Already have an account? <a href="${appUrl}/login?journey=${journeyId}" style="color: #667eea;">Log in here</a>
+                Already have an account? <a href="${loginUrl}" style="color: #667eea;">Log in here</a>
               </p>
             </div>
             <div style="text-align: center; margin-top: 20px; color: #9ca3af; font-size: 12px;">
@@ -234,7 +252,7 @@ serve(async (req) => {
           </body>
         </html>
       `;
-      emailText = `You've been invited to join TripTrack!\n\n${inviterName || 'Someone'} wants you to join their trip: ${journey.title} to ${journey.destination}\n\nCreate your free account to join: ${appUrl}/signup?email=${encodeURIComponent(inviteeEmail)}&journey=${journeyId}`;
+      emailText = `You've been invited to join TripTrack!\n\n${inviterName || 'Someone'} wants you to join their trip: ${journey.title} to ${journey.destination}\n\nCreate your free account to join: ${signupUrl}`;
     }
 
     // Send email via Resend
@@ -245,7 +263,7 @@ serve(async (req) => {
         'Authorization': `Bearer ${resendApiKey}`,
       },
       body: JSON.stringify({
-        from: 'TripTrack <invites@triptrack.xyz>',
+        from: Deno.env.get('INVITE_FROM_EMAIL') || 'TripTrack <invites@triptrack.xyz>',
         to: [inviteeEmail],
         subject: emailSubject,
         html: emailHtml,
@@ -254,10 +272,21 @@ serve(async (req) => {
     });
 
     if (!resendResponse.ok) {
-      const error = await resendResponse.text();
-      console.error('Resend API error:', error);
-      console.error('Resend status:', resendResponse.status);
-      throw new Error(`Failed to send email: ${error}`);
+      console.error('Resend API error:', resendResponse.status, await resendResponse.text());
+
+      // An existing user has already been added to the trip; that part succeeded.
+      if (existingProfile) {
+        return new Response(
+          JSON.stringify({ success: true, userExists: true, participantAdded: true, emailSent: false }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          error: "We couldn't send the invitation email. Please check the address and try again.",
+        }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     const resendData = await resendResponse.json();
@@ -267,6 +296,7 @@ serve(async (req) => {
         success: true,
         userExists: !!existingProfile,
         participantAdded: !!existingProfile,
+        emailSent: true,
         emailId: resendData.id,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -274,7 +304,9 @@ serve(async (req) => {
   } catch (error) {
     console.error('Error in send-journey-invite:', error);
     return new Response(
-      JSON.stringify({ error: error.message || 'Internal server error' }),
+      JSON.stringify({
+        error: "We couldn't send the invitation right now. Please try again in a few minutes.",
+      }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }

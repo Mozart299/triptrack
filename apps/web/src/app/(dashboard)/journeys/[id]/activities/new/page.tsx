@@ -19,6 +19,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { friendlyError } from '@/lib/errors';
 
 interface NewActivityPageProps {
   params: Promise<{ id: string }>;
@@ -42,10 +43,12 @@ export default function NewActivityPage({ params }: NewActivityPageProps) {
       } = await supabase.auth.getUser();
       setCurrentUserId(user?.id);
 
-      const [{ data: journey }, { data: participantsData }] = await Promise.all([
-        supabase.from('journeys').select('currency').eq('id', p.id).single(),
-        supabase.rpc('get_journey_participants', { p_journey_id: p.id }),
-      ]);
+      const [{ data: journey }, { data: participantsData }] = await Promise.all(
+        [
+          supabase.from('journeys').select('currency').eq('id', p.id).single(),
+          supabase.rpc('get_journey_participants', { p_journey_id: p.id }),
+        ],
+      );
 
       if (journey) setJourneyCurrency(journey.currency);
 
@@ -74,7 +77,9 @@ export default function NewActivityPage({ params }: NewActivityPageProps) {
     setError(null);
 
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) {
       setError('You must be logged in to create an activity');
       setLoading(false);
@@ -106,7 +111,12 @@ export default function NewActivityPage({ params }: NewActivityPageProps) {
       .single();
 
     if (activityError) {
-      setError(activityError.message);
+      setError(
+        friendlyError(
+          activityError,
+          "We couldn't add this activity. Please try again.",
+        ),
+      );
       setLoading(false);
       return;
     }
@@ -131,7 +141,12 @@ export default function NewActivityPage({ params }: NewActivityPageProps) {
           .insert(costsToInsert);
 
         if (costsError) {
-          setError(`Activity created but failed to save costs: ${costsError.message}`);
+          setError(
+            friendlyError(
+              costsError,
+              "The activity was added, but its cost split couldn't be saved. Open the activity and try again.",
+            ),
+          );
           setLoading(false);
           return;
         }

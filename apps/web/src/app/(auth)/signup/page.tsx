@@ -17,6 +17,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
+import { safeRedirect } from '@/lib/redirect';
+import { friendlyError } from '@/lib/errors';
 
 export default function SignupPage() {
   const [email, setEmail] = useState('');
@@ -29,6 +31,10 @@ export default function SignupPage() {
   const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    const invitedEmail = new URLSearchParams(window.location.search).get(
+      'email',
+    );
+    if (invitedEmail) setEmail(invitedEmail);
     return () => {
       if (redirectTimer.current) clearTimeout(redirectTimer.current);
     };
@@ -41,11 +47,16 @@ export default function SignupPage() {
     setMessage(null);
 
     const supabase = createClient();
+    const redirectParam = new URLSearchParams(window.location.search).get(
+      'redirect',
+    );
+    const next = safeRedirect(redirectParam);
 
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
         data: {
           full_name: fullName,
         },
@@ -53,13 +64,26 @@ export default function SignupPage() {
     });
 
     if (error) {
-      setError(error.message);
+      setError(
+        friendlyError(
+          error,
+          "We couldn't create your account. Please try again.",
+        ),
+      );
       setLoading(false);
+    } else if (data.session) {
+      // Email confirmation is off: the user is already signed in.
+      router.push(next);
+      router.refresh();
     } else {
       setMessage('Account created! Check your email to confirm your account.');
       setLoading(false);
       redirectTimer.current = setTimeout(() => {
-        router.push('/login');
+        router.push(
+          redirectParam
+            ? `/login?redirect=${encodeURIComponent(redirectParam)}`
+            : '/login',
+        );
       }, 3000);
     }
   };
