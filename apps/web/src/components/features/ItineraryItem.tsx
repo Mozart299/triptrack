@@ -80,7 +80,7 @@ export default function ItineraryItem({
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
             {activity.location && (
-              <span className="flex min-w-24 max-w-full items-center gap-1">
+              <span className="flex max-w-full min-w-[min(6rem,max-content)] items-center gap-1">
                 <MapPin className="size-3 shrink-0" />
                 <span className="truncate">{activity.location}</span>
               </span>

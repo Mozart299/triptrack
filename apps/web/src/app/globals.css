@@ -178,4 +178,20 @@ body {
   html {
     @apply font-sans;
   }
+  /* Tailwind v4 no longer gives buttons a pointer cursor; restore it for
+     everything clickable so users can tell what they can interact with. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='menuitem']:not([data-disabled]),
+  [role='menuitemcheckbox']:not([data-disabled]),
+  [role='option']:not([data-disabled]),
+  [role='tab'],
+  [role='radio'],
+  [role='checkbox'],
+  [role='switch'],
+  label[for],
+  summary,
+  select {
+    cursor: pointer;
+  }
 }
