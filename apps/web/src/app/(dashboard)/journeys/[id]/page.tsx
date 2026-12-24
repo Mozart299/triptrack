@@ -5,12 +5,12 @@ import {
   CalendarClock,
   CalendarDays,
   Check,
-  CircleDollarSign,
   Clock,
   MapPin,
   Pencil,
   Plus,
   Users,
+  Wallet,
 } from 'lucide-react';
 import InviteParticipant from '@/components/features/InviteParticipant';
 import { createClient } from '@/lib/supabase/server';
@@ -19,8 +19,9 @@ import type { JourneyParticipant, Profile } from '@/types';
 type ParticipantWithProfile = JourneyParticipant & {
   profiles: Profile | null;
 };
+import CategoryBadge from '@/components/features/CategoryBadge';
 import CheckInButton from '@/components/features/CheckInButton';
-import DeleteActivityButton from '@/components/features/DeleteActivityButton';
+import ActivityActions from '@/components/features/ActivityActions';
 import DeleteJourneyButton from '@/components/features/DeleteJourneyButton';
 import ActivityCostBreakdown from '@/components/features/ActivityCostBreakdown';
 import JourneyParticipantCostSummary from '@/components/features/JourneyParticipantCostSummary';
@@ -277,7 +278,7 @@ export default async function JourneyDetailPage({
                                           : ''
                                       }
                                     >
-                                      <CircleDollarSign className="mr-1 inline size-3.5 text-muted-foreground" />
+                                      <Wallet className="mr-1 inline size-3.5 text-muted-foreground" />
                                       Estimated:{' '}
                                       {formatCurrency(
                                         activity.estimated_cost,
@@ -334,16 +335,14 @@ export default async function JourneyDetailPage({
                               </div>
                             )}
                             {activity.category && (
-                              <Badge variant="secondary">
-                                {activity.category}
-                              </Badge>
+                              <CategoryBadge category={activity.category} />
                             )}
                           </div>
 
                           {canManage && (
                             <>
                               <Separator className="mb-2" />
-                              <div className="flex flex-wrap gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 {activity.estimated_cost != null &&
                                   activity.estimated_cost > 0 && (
                                     <MarkActivityPaid
@@ -360,20 +359,9 @@ export default async function JourneyDetailPage({
                                 {activity.completed_at && (
                                   <UndoCheckIn activityId={activity.id} />
                                 )}
-                                <Button
-                                  asChild
-                                  variant="ghost"
-                                  className="flex-1 min-h-[44px]"
-                                >
-                                  <Link
-                                    href={`/journeys/${id}/activities/${activity.id}/edit`}
-                                  >
-                                    <Pencil className="size-4" />
-                                    Edit
-                                  </Link>
-                                </Button>
-                                <DeleteActivityButton
+                                <ActivityActions
                                   activityId={activity.id}
+                                  journeyId={id}
                                 />
                               </div>
                             </>

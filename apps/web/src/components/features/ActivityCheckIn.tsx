@@ -3,13 +3,13 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { CalendarClock, Check, CircleDollarSign, MapPin } from 'lucide-react';
+import { CalendarClock, Check, MapPin, Wallet } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Activity } from '@/types';
 import { formatCurrency } from '@/lib/currency';
 import ActivityCostBreakdown from './ActivityCostBreakdown';
+import CategoryBadge from './CategoryBadge';
 import type { ActivityCostEntry } from '@/lib/journey-data';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -50,7 +50,7 @@ export default function ActivityCheckIn({
     <Card className="border-primary/30 bg-accent/50">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Badge variant="secondary">{activity.category || 'activity'}</Badge>
+          <CategoryBadge category={activity.category} />
           {activity.title}
         </CardTitle>
       </CardHeader>
@@ -66,7 +66,7 @@ export default function ActivityCheckIn({
               activity.estimated_cost !== null && (
                 <div className="mb-2 text-sm text-foreground">
                   <p className="flex items-center gap-1.5">
-                    <CircleDollarSign className="size-4 text-muted-foreground" />
+                    <Wallet className="size-4 text-muted-foreground" />
                     Estimated:{' '}
                     {formatCurrency(activity.estimated_cost, currency)}
                   </p>

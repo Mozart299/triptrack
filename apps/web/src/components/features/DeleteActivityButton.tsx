@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
+import { friendlyError } from '@/lib/errors';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,11 +21,17 @@ import { Button } from '@/components/ui/button';
 
 interface DeleteActivityButtonProps {
   activityId: string;
+  /** When given, the dialog is controlled from outside and no trigger button is rendered. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export default function DeleteActivityButton({
   activityId,
+  open,
+  onOpenChange,
 }: DeleteActivityButtonProps) {
+  const controlled = open !== undefined;
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
@@ -38,7 +45,12 @@ export default function DeleteActivityButton({
       .eq('id', activityId);
 
     if (error) {
-      toast.error('Failed to delete activity');
+      toast.error(
+        friendlyError(
+          error,
+          "We couldn't delete this activity. Please try again.",
+        ),
+      );
       setLoading(false);
       return;
     }
@@ -47,18 +59,20 @@ export default function DeleteActivityButton({
   };
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={loading}
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive min-h-[44px]"
-        >
-          <Trash2 className="size-4" />
-          Delete
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      {!controlled && (
+        <AlertDialogTrigger asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={loading}
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive min-h-[44px]"
+          >
+            <Trash2 className="size-4" />
+            Delete
+          </Button>
+        </AlertDialogTrigger>
+      )}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete activity?</AlertDialogTitle>
@@ -71,7 +85,8 @@ export default function DeleteActivityButton({
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleDelete}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            disabled={loading}
+            variant="destructive"
           >
             Delete
           </AlertDialogAction>

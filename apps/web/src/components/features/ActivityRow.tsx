@@ -1,8 +1,8 @@
-import { CalendarClock, Check, CircleDollarSign, MapPin } from 'lucide-react';
+import { CalendarClock, Check, MapPin, Wallet } from 'lucide-react';
 import ActivityActions from '@/components/features/ActivityActions';
 import ActivityCostBreakdown from '@/components/features/ActivityCostBreakdown';
+import CategoryBadge from '@/components/features/CategoryBadge';
 import CheckInButton from '@/components/features/CheckInButton';
-import DeleteActivityButton from '@/components/features/DeleteActivityButton';
 import MarkActivityPaid from '@/components/features/MarkActivityPaid';
 import UndoCheckIn from '@/components/features/UndoCheckIn';
 import { formatCurrency } from '@/lib/currency';
@@ -53,7 +53,7 @@ export default function ActivityRow({
                 {activity.title}
               </h3>
               {activity.category && (
-                <Badge variant="secondary">{activity.category}</Badge>
+                <CategoryBadge category={activity.category} />
               )}
               {activity.cost_paid && (
                 <Badge className="bg-emerald-100 text-emerald-700">Paid</Badge>
@@ -92,7 +92,7 @@ export default function ActivityRow({
                     activity.cost_paid ? 'line-through opacity-60' : ''
                   }
                 >
-                  <CircleDollarSign className="mr-1 inline size-3.5 text-muted-foreground" />
+                  <Wallet className="mr-1 inline size-3.5 text-muted-foreground" />
                   Estimated: {formatCurrency(activity.estimated_cost, currency)}
                 </p>
                 {activity.cost_split_type === 'equal' && (
@@ -114,7 +114,7 @@ export default function ActivityRow({
         </div>
 
         {canManage && (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             {activity.estimated_cost != null && activity.estimated_cost > 0 && (
               <MarkActivityPaid
                 activityId={activity.id}
@@ -122,19 +122,11 @@ export default function ActivityRow({
               />
             )}
             {completedItem ? (
-              <>
-                <UndoCheckIn activityId={activity.id} />
-                <DeleteActivityButton activityId={activity.id} />
-              </>
+              <UndoCheckIn activityId={activity.id} />
             ) : (
-              <>
-                {showCheckIn && <CheckInButton activityId={activity.id} />}
-                <ActivityActions
-                  activityId={activity.id}
-                  journeyId={journeyId}
-                />
-              </>
+              showCheckIn && <CheckInButton activityId={activity.id} />
             )}
+            <ActivityActions activityId={activity.id} journeyId={journeyId} />
           </div>
         )}
       </CardContent>
