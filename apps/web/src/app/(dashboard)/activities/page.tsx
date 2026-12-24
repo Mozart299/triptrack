@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import ActivityCheckIn from '@/components/features/ActivityCheckIn';
 import ActivityFilters from '@/components/features/ActivityFilters';
 import ActivityRow from '@/components/features/ActivityRow';
+import { loadActivityCosts } from '@/lib/journey-data';
 import JourneySwitcher from '@/components/features/JourneySwitcher';
 import { formatCurrency } from '@/lib/currency';
 import {
@@ -138,6 +139,12 @@ export default async function ActivitiesPage({
   if (category) activitiesQuery = activitiesQuery.eq('category', category);
 
   const { data: activities } = await activitiesQuery;
+  const activityCosts = await loadActivityCosts(
+    supabase,
+    (activities ?? []).map((a) => a.id),
+  );
+  const costsFor = (activityId: string) =>
+    activityCosts.filter((c) => c.activity_id === activityId);
   const canManage = (activity: { user_id: string }) =>
     activity.user_id === user.id || journey.user_id === user.id;
 
@@ -267,6 +274,8 @@ export default async function ActivitiesPage({
                 journeyId={journey.id}
                 currency={journey.currency}
                 canManage={canManage(activity)}
+                costs={costsFor(activity.id)}
+                showCheckIn
               />
             ))}
           </div>
@@ -283,6 +292,7 @@ export default async function ActivitiesPage({
                 activity={activity}
                 currency={journey.currency}
                 canManage={canManage(activity)}
+                costs={costsFor(activity.id)}
               />
             ))}
           </div>
@@ -300,6 +310,8 @@ export default async function ActivitiesPage({
                 journeyId={journey.id}
                 currency={journey.currency}
                 canManage={canManage(activity)}
+                costs={costsFor(activity.id)}
+                showCheckIn
               />
             ))}
           </div>
@@ -322,6 +334,7 @@ export default async function ActivitiesPage({
                     journeyId={journey.id}
                     currency={journey.currency}
                     canManage={canManage(activity)}
+                    costs={costsFor(activity.id)}
                   />
                 ))}
               </div>
@@ -346,6 +359,7 @@ export default async function ActivitiesPage({
                     journeyId={journey.id}
                     currency={journey.currency}
                     canManage={canManage(activity)}
+                    costs={costsFor(activity.id)}
                     completedItem
                   />
                 ))}

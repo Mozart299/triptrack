@@ -95,13 +95,9 @@ export default function InviteParticipant({ journeyId }: InviteProps) {
         });
       }
 
+      // Keep the dialog open so they can read the result or invite someone else.
       setEmail('');
-
-      // Close modal after 2 seconds and refresh
-      setTimeout(() => {
-        setOpen(false);
-        router.refresh();
-      }, 2000);
+      router.refresh();
     } catch (err: unknown) {
       setMessage({
         text: friendlyError(
@@ -177,7 +173,7 @@ export default function InviteParticipant({ journeyId }: InviteProps) {
                 onClick={() => setOpen(false)}
                 variant="secondary"
               >
-                Cancel
+                {message?.type === 'success' ? 'Done' : 'Cancel'}
               </Button>
             </div>
           </form>

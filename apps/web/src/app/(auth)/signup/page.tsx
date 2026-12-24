@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AlertCircle, CheckCircle2, Plane } from 'lucide-react';
@@ -27,17 +27,14 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [loginHref, setLoginHref] = useState('/login');
   const router = useRouter();
-  const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const invitedEmail = new URLSearchParams(window.location.search).get(
       'email',
     );
     if (invitedEmail) setEmail(invitedEmail);
-    return () => {
-      if (redirectTimer.current) clearTimeout(redirectTimer.current);
-    };
   }, []);
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -76,15 +73,15 @@ export default function SignupPage() {
       router.push(next);
       router.refresh();
     } else {
-      setMessage('Account created! Check your email to confirm your account.');
+      setMessage(
+        `Account created! We sent a confirmation link to ${email}. Open it to finish signing up.`,
+      );
+      setLoginHref(
+        redirectParam
+          ? `/login?redirect=${encodeURIComponent(redirectParam)}`
+          : '/login',
+      );
       setLoading(false);
-      redirectTimer.current = setTimeout(() => {
-        router.push(
-          redirectParam
-            ? `/login?redirect=${encodeURIComponent(redirectParam)}`
-            : '/login',
-        );
-      }, 3000);
     }
   };
 
@@ -116,6 +113,12 @@ export default function SignupPage() {
                     {message}
                   </AlertDescription>
                 </Alert>
+              )}
+
+              {message && (
+                <Button asChild variant="outline" className="w-full">
+                  <Link href={loginHref}>Go to sign in</Link>
+                </Button>
               )}
 
               <div className="space-y-2">
@@ -159,7 +162,7 @@ export default function SignupPage() {
 
               <Button
                 type="submit"
-                disabled={loading}
+                disabled={loading || Boolean(message)}
                 className="w-full"
                 size="lg"
               >

@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import DatePicker from '@/components/features/DatePicker';
 import ParticipantCostInput from '@/components/features/ParticipantCostInput';
 import ParticipantSelector from '@/components/features/ParticipantSelector';
 import { Profile, CostSplitType } from '@/types';
@@ -64,6 +65,9 @@ interface ActivityFormProps {
   participants: Profile[];
   currentUserId?: string;
   currency: string;
+  /** Trip start/end (`yyyy-MM-dd`); activity dates are limited to this range. */
+  tripStart?: string;
+  tripEnd?: string;
   loading: boolean;
   error: string | null;
   cancelHref: string;
@@ -83,6 +87,8 @@ export default function ActivityForm({
   participants,
   currentUserId,
   currency,
+  tripStart,
+  tripEnd,
   loading,
   error,
   cancelHref,
@@ -101,7 +107,17 @@ export default function ActivityForm({
     initialSelectedParticipants,
   );
   const [validationError, setValidationError] = useState<string | null>(null);
-  const selectedPayer = formData.paidBy || currentUserId || participants[0]?.id || '';
+  const selectedPayer =
+    formData.paidBy || currentUserId || participants[0]?.id || '';
+
+  // scheduledAt is a local `yyyy-MM-ddTHH:mm` string, edited as date + time.
+  const scheduledDate = formData.scheduledAt.slice(0, 10);
+  const scheduledTime = formData.scheduledAt.slice(11, 16);
+  const setSchedule = (date: string, time: string) =>
+    setFormData((prev) => ({
+      ...prev,
+      scheduledAt: date ? `${date}T${time || '09:00'}` : '',
+    }));
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -204,13 +220,25 @@ export default function ActivityForm({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="scheduledAt">Scheduled Date &amp; Time</Label>
-          <Input
-            type="datetime-local"
-            id="scheduledAt"
-            name="scheduledAt"
-            value={formData.scheduledAt}
-            onChange={handleChange}
-          />
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <DatePicker
+              id="scheduledAt"
+              value={scheduledDate}
+              onChange={(date) => setSchedule(date, scheduledTime)}
+              min={tripStart}
+              max={tripEnd}
+              placeholder="Unscheduled"
+              clearable
+            />
+            <Input
+              type="time"
+              aria-label="Scheduled time"
+              value={scheduledTime}
+              onChange={(e) => setSchedule(scheduledDate, e.target.value)}
+              disabled={!scheduledDate}
+              className="w-28"
+            />
+          </div>
         </div>
 
         <div className="space-y-2">

@@ -1,8 +1,5 @@
-'use client';
-
-import { useEffect, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
 import { formatCurrency } from '@/lib/currency';
+import type { ActivityCostEntry } from '@/lib/journey-data';
 import { Activity, Profile } from '@/types';
 
 interface ParticipantTotal {
@@ -15,124 +12,73 @@ interface ParticipantTotal {
 }
 
 interface JourneyParticipantCostSummaryProps {
-  journeyId: string;
+  activities: Activity[];
+  activityCosts: ActivityCostEntry[];
   participants: Profile[];
   currency: string;
 }
 
+function calculateTotals(
+  activities: Activity[],
+  activityCosts: ActivityCostEntry[],
+  participants: Profile[],
+): ParticipantTotal[] {
+  const totals: Record<string, number> = {};
+  const paidTotals: Record<string, number> = {};
+  participants.forEach((p) => {
+    totals[p.id] = 0;
+    paidTotals[p.id] = 0;
+  });
+
+  const addPaid = (userId: string, amount: number) => {
+    if (paidTotals[userId] !== undefined) paidTotals[userId] += amount;
+  };
+  const addOwed = (userId: string, amount: number) => {
+    if (totals[userId] !== undefined) totals[userId] += amount;
+  };
+
+  activities.forEach((activity) => {
+    if (!activity.estimated_cost) return;
+    const payerId = activity.paid_by || activity.user_id;
+
+    if (activity.cost_split_type === 'equal') {
+      const splitWith = activity.split_participants || [];
+      if (splitWith.length === 0) return;
+      const perPerson = activity.estimated_cost / splitWith.length;
+      addPaid(payerId, activity.estimated_cost);
+      splitWith.forEach((userId) => addOwed(userId, perPerson));
+    } else if (activity.cost_split_type === 'individual') {
+      const costs = activityCosts.filter((c) => c.activity_id === activity.id);
+      addPaid(
+        payerId,
+        costs.reduce((sum, c) => sum + c.amount, 0),
+      );
+      costs.forEach((c) => addOwed(c.user_id, c.amount));
+    }
+    // 'none' split type is not counted
+  });
+
+  return participants.map((p) => ({
+    userId: p.id,
+    name: p.full_name || p.email,
+    email: p.email,
+    total: totals[p.id],
+    paid: paidTotals[p.id],
+    balance: paidTotals[p.id] - totals[p.id],
+  }));
+}
+
 export default function JourneyParticipantCostSummary({
-  journeyId,
+  activities,
+  activityCosts,
   participants,
   currency,
 }: JourneyParticipantCostSummaryProps) {
-  const [participantTotals, setParticipantTotals] = useState<
-    ParticipantTotal[]
-  >([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const calculateTotals = async () => {
-      const supabase = createClient();
-
-      // Fetch all activities for this journey
-      const { data: activities } = await supabase
-        .from('activities')
-        .select('*')
-        .eq('journey_id', journeyId);
-
-      if (!activities || participants.length === 0) {
-        setLoading(false);
-        return;
-      }
-
-      // Fetch all activity participant costs
-      const activityIds = activities.map((a) => a.id);
-      const { data: participantCosts } = await supabase
-        .from('activity_participant_costs')
-        .select('*')
-        .in('activity_id', activityIds);
-
-      // Calculate totals for each participant
-      const totals: Record<string, number> = {};
-      const paidTotals: Record<string, number> = {};
-
-      // Initialize all participants with 0
-      participants.forEach((p) => {
-        totals[p.id] = 0;
-        paidTotals[p.id] = 0;
-      });
-
-      // Calculate based on each activity
-      activities.forEach((activity: Activity) => {
-        if (!activity.estimated_cost || activity.estimated_cost === 0) {
-          return;
-        }
-
-        if (activity.cost_split_type === 'equal') {
-          // Divide equally among selected participants
-          const selectedParticipants = activity.split_participants || [];
-          if (selectedParticipants.length > 0) {
-            const perPerson =
-              activity.estimated_cost / selectedParticipants.length;
-            const payerId = activity.paid_by || activity.user_id;
-            if (paidTotals[payerId] !== undefined) {
-              paidTotals[payerId] =
-                (paidTotals[payerId] || 0) + activity.estimated_cost;
-            }
-            selectedParticipants.forEach((userId) => {
-              if (totals[userId] !== undefined) {
-                totals[userId] = (totals[userId] || 0) + perPerson;
-              }
-            });
-          }
-        } else if (
-          activity.cost_split_type === 'individual' &&
-          participantCosts
-        ) {
-          // Use individual costs
-          const activityCosts = participantCosts.filter(
-            (pc) => pc.activity_id === activity.id,
-          );
-          const activityTotal = activityCosts.reduce(
-            (sum, cost) => sum + cost.amount,
-            0,
-          );
-          const payerId = activity.paid_by || activity.user_id;
-          if (paidTotals[payerId] !== undefined) {
-            paidTotals[payerId] =
-              (paidTotals[payerId] || 0) + activityTotal;
-          }
-          activityCosts.forEach((cost) => {
-            if (totals[cost.user_id] !== undefined) {
-              totals[cost.user_id] = (totals[cost.user_id] || 0) + cost.amount;
-            }
-          });
-        }
-        // 'none' split type is not counted
-      });
-
-      // Convert to array
-      const totalsArray = participants.map((p) => ({
-        userId: p.id,
-        name: p.full_name || p.email,
-        email: p.email,
-        total: totals[p.id] || 0,
-        paid: paidTotals[p.id] || 0,
-        balance: (paidTotals[p.id] || 0) - (totals[p.id] || 0),
-      }));
-
-      setParticipantTotals(totalsArray);
-      setLoading(false);
-    };
-
-    calculateTotals();
-  }, [journeyId, participants, currency]);
-
-  if (loading) {
-    return (
-      <p className="text-sm text-muted-foreground">Calculating costs...</p>
-    );
-  }
+  const participantTotals = calculateTotals(
+    activities,
+    activityCosts,
+    participants,
+  );
 
   if (participantTotals.length === 0) {
     return null;

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { CURRENCIES } from '@/lib/currency';
+import DatePicker from '@/components/features/DatePicker';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -61,6 +62,12 @@ export default function JourneyForm({
     e.preventDefault();
     setLoading(true);
     setError(null);
+
+    if (!formData.start_date || !formData.end_date) {
+      setError('Please choose a start date and an end date.');
+      setLoading(false);
+      return;
+    }
 
     if (formData.start_date && formData.end_date) {
       const startDate = new Date(formData.start_date);
@@ -190,26 +197,34 @@ export default function JourneyForm({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="start_date">Start Date *</Label>
-          <Input
-            type="date"
+          <DatePicker
             id="start_date"
-            name="start_date"
             value={formData.start_date}
-            onChange={handleChange}
-            required
+            onChange={(value) =>
+              setFormData((prev) => ({
+                ...prev,
+                start_date: value,
+                // Keep the end date valid when the start moves past it.
+                end_date:
+                  prev.end_date && prev.end_date < value
+                    ? value
+                    : prev.end_date,
+              }))
+            }
+            placeholder="Choose start date"
           />
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="end_date">End Date *</Label>
-          <Input
-            type="date"
+          <DatePicker
             id="end_date"
-            name="end_date"
             value={formData.end_date}
-            onChange={handleChange}
+            onChange={(value) =>
+              setFormData((prev) => ({ ...prev, end_date: value }))
+            }
             min={formData.start_date || undefined}
-            required
+            placeholder="Choose end date"
           />
         </div>
       </div>

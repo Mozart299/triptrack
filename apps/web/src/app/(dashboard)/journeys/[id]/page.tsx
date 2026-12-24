@@ -25,8 +25,12 @@ import DeleteJourneyButton from '@/components/features/DeleteJourneyButton';
 import ActivityCostBreakdown from '@/components/features/ActivityCostBreakdown';
 import JourneyParticipantCostSummary from '@/components/features/JourneyParticipantCostSummary';
 import MarkActivityPaid from '@/components/features/MarkActivityPaid';
+import RemoveFromTripButton from '@/components/features/RemoveFromTripButton';
+import UndoCheckIn from '@/components/features/UndoCheckIn';
+import { loadActivityCosts } from '@/lib/journey-data';
 import { formatCurrency } from '@/lib/currency';
 import { getJourneyTiming } from '@/lib/trip-dates';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -104,6 +108,10 @@ export default async function JourneyDetailPage({
       .order('created_at', { ascending: false }),
   ]);
   const participants = (participantsData ?? []) as ParticipantWithProfile[];
+  const activityCosts = await loadActivityCosts(
+    supabase,
+    (activities ?? []).map((a) => a.id),
+  );
 
   const isOwner = journey.user_id === user.id;
   const completedActivities =
@@ -288,7 +296,10 @@ export default async function JourneyDetailPage({
                                           Individual costs:
                                         </p>
                                         <ActivityCostBreakdown
-                                          activityId={activity.id}
+                                          costs={activityCosts.filter(
+                                            (c) =>
+                                              c.activity_id === activity.id,
+                                          )}
                                           currency={journey.currency}
                                         />
                                       </div>
@@ -332,7 +343,7 @@ export default async function JourneyDetailPage({
                           {canManage && (
                             <>
                               <Separator className="mb-2" />
-                              <div className="flex gap-2">
+                              <div className="flex flex-wrap gap-2">
                                 {activity.estimated_cost != null &&
                                   activity.estimated_cost > 0 && (
                                     <MarkActivityPaid
@@ -341,10 +352,14 @@ export default async function JourneyDetailPage({
                                     />
                                   )}
                                 {!activity.completed_at &&
-                                  activity.scheduled_at &&
-                                  new Date(activity.scheduled_at) <= today && (
+                                  (!activity.scheduled_at ||
+                                    new Date(activity.scheduled_at) <=
+                                      today) && (
                                     <CheckInButton activityId={activity.id} />
                                   )}
+                                {activity.completed_at && (
+                                  <UndoCheckIn activityId={activity.id} />
+                                )}
                                 <Button
                                   asChild
                                   variant="ghost"
@@ -402,11 +417,19 @@ export default async function JourneyDetailPage({
                           key={participant.id}
                           className="flex items-center gap-3"
                         >
-                          <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center text-secondary-foreground font-semibold">
-                            {profile?.full_name?.[0]?.toUpperCase() ||
-                              profile?.email?.[0]?.toUpperCase() ||
-                              '?'}
-                          </div>
+                          <Avatar className="size-10">
+                            {profile?.avatar_url && (
+                              <AvatarImage
+                                src={profile.avatar_url}
+                                alt={profile.full_name || profile.email}
+                              />
+                            )}
+                            <AvatarFallback className="font-semibold">
+                              {profile?.full_name?.[0]?.toUpperCase() ||
+                                profile?.email?.[0]?.toUpperCase() ||
+                                '?'}
+                            </AvatarFallback>
+                          </Avatar>
                           <div className="flex-1 min-w-0">
                             <div className="font-medium truncate">
                               {profile?.full_name || 'Unknown'}
@@ -415,8 +438,20 @@ export default async function JourneyDetailPage({
                               {profile?.email}
                             </div>
                           </div>
-                          {participant.role === 'owner' && (
+                          {participant.role === 'owner' ? (
                             <Badge variant="secondary">Owner</Badge>
+                          ) : (
+                            isOwner && (
+                              <RemoveFromTripButton
+                                kind="participant"
+                                id={participant.id}
+                                name={
+                                  profile?.full_name ||
+                                  profile?.email ||
+                                  'this person'
+                                }
+                              />
+                            )
                           )}
                         </div>
                       );
@@ -437,7 +472,14 @@ export default async function JourneyDetailPage({
                             <span className="min-w-0 truncate text-sm">
                               {invite.invitee_email}
                             </span>
-                            <Badge variant="outline">Pending</Badge>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <Badge variant="outline">Pending</Badge>
+                              <RemoveFromTripButton
+                                kind="invite"
+                                id={invite.id}
+                                name={invite.invitee_email}
+                              />
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -446,7 +488,8 @@ export default async function JourneyDetailPage({
                   )}
                   <div>
                     <JourneyParticipantCostSummary
-                      journeyId={id}
+                      activities={activities ?? []}
+                      activityCosts={activityCosts}
                       participants={participants
                         .map((p) => p.profiles)
                         .filter((p): p is Profile => p !== null)}

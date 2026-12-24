@@ -1,72 +1,15 @@
-'use client';
-
-import { useEffect, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
 import { formatCurrency } from '@/lib/currency';
-import type { ActivityParticipantCostWithProfile } from '@/types';
-
-interface ParticipantCostData {
-  user_id: string;
-  amount: number;
-  notes: string | null;
-  full_name: string | null;
-  email: string;
-}
+import type { ActivityCostEntry } from '@/lib/journey-data';
 
 interface ActivityCostBreakdownProps {
-  activityId: string;
+  costs: ActivityCostEntry[];
   currency: string;
 }
 
 export default function ActivityCostBreakdown({
-  activityId,
+  costs,
   currency,
 }: ActivityCostBreakdownProps) {
-  const [costs, setCosts] = useState<ParticipantCostData[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchCosts = async () => {
-      const supabase = createClient();
-
-      const { data } = await supabase
-        .from('activity_participant_costs')
-        .select(
-          `
-          user_id,
-          amount,
-          notes,
-          profiles:user_id (
-            full_name,
-            email
-          )
-        `,
-        )
-        .eq('activity_id', activityId);
-
-      if (data) {
-        const formattedCosts = (
-          data as unknown as ActivityParticipantCostWithProfile[]
-        ).map((cost) => ({
-          user_id: cost.user_id,
-          amount: cost.amount,
-          notes: cost.notes,
-          full_name: cost.profiles?.full_name || null,
-          email: cost.profiles?.email || '',
-        }));
-        setCosts(formattedCosts);
-      }
-
-      setLoading(false);
-    };
-
-    fetchCosts();
-  }, [activityId]);
-
-  if (loading) {
-    return <p className="text-xs text-muted-foreground">Loading costs...</p>;
-  }
-
   if (costs.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">No individual costs set</p>
@@ -83,9 +26,7 @@ export default function ActivityCostBreakdown({
           className="flex flex-col gap-1 text-xs sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex-1 min-w-0">
-            <span className="block truncate font-medium">
-              {cost.full_name || cost.email}
-            </span>
+            <span className="block truncate font-medium">{cost.name}</span>
             {cost.notes && (
               <span className="block truncate text-muted-foreground sm:ml-1 sm:inline">
                 ({cost.notes})

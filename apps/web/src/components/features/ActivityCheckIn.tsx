@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Activity } from '@/types';
 import { formatCurrency } from '@/lib/currency';
 import ActivityCostBreakdown from './ActivityCostBreakdown';
+import type { ActivityCostEntry } from '@/lib/journey-data';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,12 +17,14 @@ interface ActivityCheckInProps {
   activity: Activity;
   currency: string;
   canManage: boolean;
+  costs: ActivityCostEntry[];
 }
 
 export default function ActivityCheckIn({
   activity,
   currency,
   canManage,
+  costs,
 }: ActivityCheckInProps) {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -78,7 +81,7 @@ export default function ActivityCheckIn({
                         Individual costs:
                       </p>
                       <ActivityCostBreakdown
-                        activityId={activity.id}
+                        costs={costs}
                         currency={currency}
                       />
                     </div>
