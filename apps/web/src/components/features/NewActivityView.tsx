@@ -26,6 +26,8 @@ interface NewActivityViewProps {
   currency: string;
   tripStart: string;
   tripEnd: string;
+  /** Pre-selected day (`yyyy-MM-dd`), e.g. from an itinerary day's Add link. */
+  initialDate?: string;
   participants: Profile[];
   currentUserId: string;
 }
@@ -35,6 +37,7 @@ export default function NewActivityView({
   currency,
   tripStart,
   tripEnd,
+  initialDate,
   participants,
   currentUserId,
 }: NewActivityViewProps) {
@@ -150,7 +153,10 @@ export default function NewActivityView({
           </CardHeader>
           <CardContent>
             <ActivityForm
-              initialData={defaultActivityFormData}
+              initialData={{
+                ...defaultActivityFormData,
+                scheduledAt: initialDate ? `${initialDate}T09:00` : '',
+              }}
               participants={participants}
               currentUserId={currentUserId}
               currency={currency}

@@ -5,12 +5,15 @@ import { createClient } from '@/lib/supabase/server';
 
 interface NewActivityPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ date?: string }>;
 }
 
 export default async function NewActivityPage({
   params,
+  searchParams,
 }: NewActivityPageProps) {
   const { id } = await params;
+  const { date } = await searchParams;
   const supabase = await createClient();
 
   const {
@@ -34,6 +37,7 @@ export default async function NewActivityPage({
       currency={journey.currency}
       tripStart={journey.start_date}
       tripEnd={journey.end_date}
+      initialDate={date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined}
       participants={participants}
       currentUserId={user.id}
     />

@@ -3,9 +3,25 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { User } from '@supabase/supabase-js';
-import { LayoutDashboard, LogOut, MapPin, Plane, User as UserIcon } from 'lucide-react';
+import {
+  ChevronDown,
+  LayoutDashboard,
+  LogOut,
+  MapPin,
+  Plane,
+  User as UserIcon,
+} from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 interface NavigationProps {
@@ -22,6 +38,9 @@ export default function Navigation({ user }: NavigationProps) {
     router.push('/login');
     router.refresh();
   };
+
+  const displayName = user.user_metadata?.full_name || 'Traveler';
+  const initial = (displayName[0] || user.email?.[0] || '?').toUpperCase();
 
   const navItems = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -47,44 +66,66 @@ export default function Navigation({ user }: NavigationProps) {
                 TripTrack
               </Link>
               <div className="flex items-center gap-1">
-                {navItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    asChild
-                    variant={pathname === item.href ? 'secondary' : 'ghost'}
-                    size="lg"
-                  >
-                    <Link
-                      href={item.href}
-                      className={cn(pathname === item.href && 'text-primary')}
+                {navItems
+                  .filter((item) => item.href !== '/profile')
+                  .map((item) => (
+                    <Button
+                      key={item.href}
+                      asChild
+                      variant={pathname === item.href ? 'secondary' : 'ghost'}
+                      size="lg"
                     >
-                      <item.icon className="size-4" />
-                      {item.label}
-                    </Link>
-                  </Button>
-                ))}
+                      <Link
+                        href={item.href}
+                        className={cn(pathname === item.href && 'text-primary')}
+                      >
+                        <item.icon className="size-4" />
+                        {item.label}
+                      </Link>
+                    </Button>
+                  ))}
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <div className="text-sm font-medium leading-none">
-                  {user.user_metadata?.full_name || 'Traveler'}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {user.email}
-                </div>
-              </div>
-              <Button asChild variant="ghost" size="lg">
-                <Link href="/profile">
-                  <UserIcon className="size-4" />
-                  Profile
-                </Link>
-              </Button>
-              <Button onClick={handleSignOut} variant="outline" size="lg">
-                <LogOut className="size-4" />
-                Sign Out
-              </Button>
-            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="h-11 gap-2 pr-2 pl-1"
+                  aria-label="Account menu"
+                >
+                  <Avatar className="size-8">
+                    <AvatarFallback className="text-xs font-semibold">
+                      {initial}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="max-w-40 truncate text-sm font-medium">
+                    {displayName}
+                  </span>
+                  <ChevronDown className="size-4 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="font-normal">
+                  <div className="truncate text-sm font-medium text-foreground">
+                    {displayName}
+                  </div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {user.email}
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/profile">
+                    <UserIcon />
+                    Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={handleSignOut}>
+                  <LogOut />
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </nav>

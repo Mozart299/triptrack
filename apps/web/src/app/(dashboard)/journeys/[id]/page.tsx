@@ -2,15 +2,12 @@ import { redirect, notFound } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft,
-  CalendarClock,
   CalendarDays,
-  Check,
   Clock,
   MapPin,
   Pencil,
   Plus,
   Users,
-  Wallet,
 } from 'lucide-react';
 import InviteParticipant from '@/components/features/InviteParticipant';
 import { createClient } from '@/lib/supabase/server';
@@ -19,15 +16,10 @@ import type { JourneyParticipant, Profile } from '@/types';
 type ParticipantWithProfile = JourneyParticipant & {
   profiles: Profile | null;
 };
-import CategoryBadge from '@/components/features/CategoryBadge';
-import CheckInButton from '@/components/features/CheckInButton';
-import ActivityActions from '@/components/features/ActivityActions';
+import JourneyItinerary from '@/components/features/JourneyItinerary';
 import DeleteJourneyButton from '@/components/features/DeleteJourneyButton';
-import ActivityCostBreakdown from '@/components/features/ActivityCostBreakdown';
 import JourneyParticipantCostSummary from '@/components/features/JourneyParticipantCostSummary';
-import MarkActivityPaid from '@/components/features/MarkActivityPaid';
 import RemoveFromTripButton from '@/components/features/RemoveFromTripButton';
-import UndoCheckIn from '@/components/features/UndoCheckIn';
 import { loadActivityCosts } from '@/lib/journey-data';
 import { formatCurrency } from '@/lib/currency';
 import { getJourneyTiming } from '@/lib/trip-dates';
@@ -228,7 +220,7 @@ export default async function JourneyDetailPage({
         <div className="lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-xl">Activities</CardTitle>
+              <CardTitle className="text-xl">Itinerary</CardTitle>
               <CardAction>
                 <Button asChild>
                   <Link href={`/journeys/${id}/activities/new`}>
@@ -239,151 +231,17 @@ export default async function JourneyDetailPage({
               </CardAction>
             </CardHeader>
             <CardContent>
-              {activities && activities.length > 0 ? (
-                <div className="space-y-3">
-                  {activities.map((activity) => {
-                    const scheduledAt = activity.scheduled_at
-                      ? new Date(activity.scheduled_at)
-                      : null;
-                    const canManage = isOwner || activity.user_id === user.id;
-
-                    return (
-                      <Card key={activity.id} size="sm">
-                        <CardContent>
-                          <div className="flex items-start justify-between mb-2">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2">
-                                <h3 className="font-medium">
-                                  {activity.title}
-                                </h3>
-                                {activity.cost_paid && (
-                                  <Badge className="bg-emerald-100 text-emerald-700">
-                                    Paid
-                                  </Badge>
-                                )}
-                              </div>
-                              {activity.location && (
-                                <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-                                  <MapPin className="size-3.5" />
-                                  {activity.location}
-                                </p>
-                              )}
-                              {activity.estimated_cost !== undefined &&
-                                activity.estimated_cost !== null && (
-                                  <div className="mt-2 text-sm text-foreground">
-                                    <p
-                                      className={
-                                        activity.cost_paid
-                                          ? 'line-through opacity-60'
-                                          : ''
-                                      }
-                                    >
-                                      <Wallet className="mr-1 inline size-3.5 text-muted-foreground" />
-                                      Estimated:{' '}
-                                      {formatCurrency(
-                                        activity.estimated_cost,
-                                        journey.currency,
-                                      )}
-                                    </p>
-                                    {activity.cost_split_type === 'equal' && (
-                                      <p className="mt-1 text-xs text-muted-foreground">
-                                        Split equally among participants
-                                      </p>
-                                    )}
-                                    {activity.cost_split_type ===
-                                      'individual' && (
-                                      <div className="mt-2 rounded-lg border bg-muted/40 p-2">
-                                        <p className="mb-1 text-xs font-medium text-muted-foreground">
-                                          Individual costs:
-                                        </p>
-                                        <ActivityCostBreakdown
-                                          costs={activityCosts.filter(
-                                            (c) =>
-                                              c.activity_id === activity.id,
-                                          )}
-                                          currency={journey.currency}
-                                        />
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-                            </div>
-                            {activity.completed_at && (
-                              <Check className="size-4 text-emerald-600" />
-                            )}
-                          </div>
-
-                          {activity.description && (
-                            <p className="text-sm text-muted-foreground mb-2">
-                              {activity.description}
-                            </p>
-                          )}
-
-                          <div className="flex flex-wrap gap-3 text-xs text-muted-foreground mb-3">
-                            {scheduledAt && (
-                              <div className="flex items-center gap-1.5">
-                                <CalendarClock className="size-3.5" />
-                                {scheduledAt.toLocaleDateString('en-US', {
-                                  month: 'short',
-                                  day: 'numeric',
-                                })}{' '}
-                                at{' '}
-                                {scheduledAt.toLocaleTimeString('en-US', {
-                                  hour: 'numeric',
-                                  minute: '2-digit',
-                                })}
-                              </div>
-                            )}
-                            {activity.category && (
-                              <CategoryBadge category={activity.category} />
-                            )}
-                          </div>
-
-                          {canManage && (
-                            <>
-                              <Separator className="mb-2" />
-                              <div className="flex flex-wrap items-center gap-2">
-                                {activity.estimated_cost != null &&
-                                  activity.estimated_cost > 0 && (
-                                    <MarkActivityPaid
-                                      activityId={activity.id}
-                                      initialPaidStatus={activity.cost_paid}
-                                    />
-                                  )}
-                                {!activity.completed_at &&
-                                  (!activity.scheduled_at ||
-                                    new Date(activity.scheduled_at) <=
-                                      today) && (
-                                    <CheckInButton activityId={activity.id} />
-                                  )}
-                                {activity.completed_at && (
-                                  <UndoCheckIn activityId={activity.id} />
-                                )}
-                                <ActivityActions
-                                  activityId={activity.id}
-                                  journeyId={id}
-                                />
-                              </div>
-                            </>
-                          )}
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="text-center py-8">
-                  <CalendarDays className="mx-auto mb-3 size-8 text-muted-foreground" />
-                  <p className="text-muted-foreground text-sm mb-4">
-                    No activities planned yet
-                  </p>
-                  <Button asChild>
-                    <Link href={`/journeys/${id}/activities/new`}>
-                      Add Your First Activity
-                    </Link>
-                  </Button>
-                </div>
-              )}
+              <JourneyItinerary
+                journeyId={id}
+                startDate={journey.start_date}
+                endDate={journey.end_date}
+                currency={journey.currency}
+                activities={activities ?? []}
+                activityCosts={activityCosts}
+                manageableIds={(activities ?? [])
+                  .filter((a) => isOwner || a.user_id === user.id)
+                  .map((a) => a.id)}
+              />
             </CardContent>
           </Card>
         </div>
