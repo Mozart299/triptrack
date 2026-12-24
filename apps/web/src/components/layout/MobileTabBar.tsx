@@ -2,18 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  LayoutDashboard,
-  ListChecks,
-  Plane,
-  User as UserIcon,
-} from 'lucide-react';
+import { LayoutDashboard, Plane, User as UserIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const TABS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/journeys', label: 'Journeys', icon: Plane },
-  { href: '/activities', label: 'Activities', icon: ListChecks },
+  { href: '/journeys', label: 'Trips', icon: Plane },
   { href: '/profile', label: 'Profile', icon: UserIcon },
 ];
 
@@ -26,7 +20,7 @@ export default function MobileTabBar() {
       aria-label="Main"
       className="fixed right-0 bottom-0 left-0 z-50 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
-      <div className="grid grid-cols-4 gap-1 p-2">
+      <div className="grid grid-cols-3 gap-1 p-2">
         {TABS.map((tab) => {
           const active =
             pathname === tab.href || pathname.startsWith(`${tab.href}/`);

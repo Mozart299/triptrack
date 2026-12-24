@@ -23,7 +23,7 @@ export default function NewJourneyPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">Create New Journey</CardTitle>
+            <CardTitle className="text-2xl">Create New trip</CardTitle>
             <CardDescription>
               Set the destination, dates, and default currency for this trip.
             </CardDescription>

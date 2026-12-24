@@ -47,11 +47,11 @@ export default function DeleteJourneyButton({
         return;
       }
 
-      toast.success('Journey deleted');
+      toast.success('Trip deleted');
       router.push('/journeys');
       router.refresh();
     } catch {
-      toast.error('Error deleting journey');
+      toast.error("We couldn't delete this trip. Please try again.");
       setIsDeleting(false);
     }
   };
@@ -60,14 +60,14 @@ export default function DeleteJourneyButton({
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button disabled={isDeleting} className="w-full" variant="destructive">
-          {isDeleting ? 'Deleting...' : 'Delete Journey'}
+          {isDeleting ? 'Deleting...' : 'Delete trip'}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete this journey?</AlertDialogTitle>
           <AlertDialogDescription>
-            This will delete the journey and its related trip data. This action
+            This deletes the trip with all its activities and costs. This action
             cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -78,7 +78,7 @@ export default function DeleteJourneyButton({
             disabled={isDeleting}
             variant="destructive"
           >
-            Delete Journey
+            Delete trip
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

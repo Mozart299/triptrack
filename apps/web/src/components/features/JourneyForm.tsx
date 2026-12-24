@@ -108,7 +108,7 @@ export default function JourneyForm({
 
         if (updateError) throw updateError;
 
-        toast.success('Journey updated');
+        toast.success('Trip updated');
         router.push(`/journeys/${journeyId}`);
       } else {
         const { data: journey, error: createError } = await supabase
@@ -138,14 +138,14 @@ export default function JourneyForm({
 
         if (participantError) throw participantError;
 
-        toast.success('Journey created');
+        toast.success('Trip created');
         router.push(`/journeys/${journey.id}`);
       }
 
       router.refresh();
     } catch (err: unknown) {
       setError(
-        friendlyError(err, "We couldn't save this journey. Please try again."),
+        friendlyError(err, "We couldn't save this trip. Please try again."),
       );
       setLoading(false);
     }
@@ -265,11 +265,7 @@ export default function JourneyForm({
 
       <div className="flex gap-4">
         <Button type="submit" disabled={loading} className="flex-1" size="lg">
-          {loading
-            ? 'Saving...'
-            : isEditMode
-              ? 'Save Changes'
-              : 'Create Journey'}
+          {loading ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create trip'}
         </Button>
         <Button asChild variant="secondary" className="flex-1" size="lg">
           <Link href={isEditMode ? `/journeys/${journeyId}` : '/dashboard'}>

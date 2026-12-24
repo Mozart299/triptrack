@@ -121,7 +121,7 @@ export default function ParticipantSelector({
 
       {participants.length === 0 && (
         <p className="text-center text-sm text-muted-foreground py-4">
-          No participants in this journey yet. Add participants to split costs.
+          No one else is on this trip yet. Add participants to split costs.
         </p>
       )}
 

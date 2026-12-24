@@ -140,7 +140,7 @@ export default function NewActivityView({
         <Button asChild variant="ghost" className="mb-6 px-0">
           <Link href={`/journeys/${journeyId}`}>
             <ArrowLeft className="size-4" />
-            Back to Journey
+            Back to trip
           </Link>
         </Button>
 

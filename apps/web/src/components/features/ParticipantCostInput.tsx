@@ -141,7 +141,7 @@ export default function ParticipantCostInput({
 
       {participants.length === 0 && (
         <p className="text-center text-sm text-muted-foreground py-4">
-          No participants in this journey yet. Individual costs can be set when
+          No one else is on this trip yet. Individual costs can be set when
           participants are added.
         </p>
       )}

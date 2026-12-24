@@ -119,7 +119,7 @@ export default async function JourneyDetailPage({
       <Button asChild variant="ghost" className="mb-6 px-0">
         <Link href="/journeys">
           <ArrowLeft className="size-4" />
-          Back to Journeys
+          Back to trips
         </Link>
       </Button>
 
@@ -332,7 +332,7 @@ export default async function JourneyDetailPage({
                       <Separator className="mb-4" />
                     </>
                   )}
-                  <div>
+                  <div id="costs" className="scroll-mt-20">
                     <JourneyParticipantCostSummary
                       activities={activities ?? []}
                       activityCosts={activityCosts}
@@ -365,7 +365,7 @@ export default async function JourneyDetailPage({
                 <Button asChild variant="secondary" className="w-full">
                   <Link href={`/journeys/${id}/edit`}>
                     <Pencil className="size-4" />
-                    Edit Journey
+                    Edit trip
                   </Link>
                 </Button>
                 <DeleteJourneyButton journeyId={id} />

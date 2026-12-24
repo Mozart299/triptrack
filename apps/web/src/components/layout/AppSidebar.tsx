@@ -6,7 +6,6 @@ import type { User } from '@supabase/supabase-js';
 import {
   ChevronsUpDown,
   LayoutDashboard,
-  ListChecks,
   LogOut,
   Plane,
   Plus,
@@ -61,8 +60,7 @@ const STATUS_LABEL: Record<TripStatus, string> = {
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/journeys', label: 'Journeys', icon: Plane },
-  { href: '/activities', label: 'Activities', icon: ListChecks },
+  { href: '/journeys', label: 'Trips', icon: Plane },
 ];
 
 interface AppSidebarProps {

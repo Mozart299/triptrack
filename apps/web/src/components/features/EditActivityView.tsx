@@ -205,7 +205,7 @@ export default function EditActivityView({
         <Button asChild variant="ghost" className="mb-6 px-0">
           <Link href={`/journeys/${journeyId}`}>
             <ArrowLeft className="size-4" />
-            Back to Journey
+            Back to trip
           </Link>
         </Button>
 
@@ -258,8 +258,8 @@ export default function EditActivityView({
                             Delete this activity?
                           </AlertDialogTitle>
                           <AlertDialogDescription>
-                            This removes the activity from the journey and
-                            cannot be undone.
+                            This removes the activity from the trip and cannot
+                            be undone.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

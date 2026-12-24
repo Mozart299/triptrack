@@ -45,13 +45,13 @@ export default async function EditJourneyPage({
         <Button asChild variant="ghost" className="mb-6 px-0">
           <Link href={`/journeys/${id}`}>
             <ArrowLeft className="size-4" />
-            Back to Journey
+            Back to trip
           </Link>
         </Button>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">Edit Journey</CardTitle>
+            <CardTitle className="text-2xl">Edit trip</CardTitle>
             <CardDescription>
               Update the trip details your group sees.
             </CardDescription>

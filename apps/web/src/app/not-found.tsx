@@ -18,7 +18,7 @@ export default function NotFound() {
           <Link href="/dashboard">Go to Dashboard</Link>
         </Button>
         <Button asChild variant="outline">
-          <Link href="/journeys">View Journeys</Link>
+          <Link href="/journeys">View trips</Link>
         </Button>
       </div>
     </div>
