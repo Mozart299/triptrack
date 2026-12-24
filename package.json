@@ -3,19 +3,24 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
-    "seed:demo": "tsx scripts/seed-demo.ts"
+    "dev": "nx dev web",
+    "build": "nx build web",
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "db:migrate": "psql \"$(cat supabase/.temp/pooler-url)\" -v ON_ERROR_STOP=1 -f supabase/migrations/restrict_profile_and_view_policies.sql",
+    "deploy:functions": "supabase functions deploy send-journey-invite --project-ref hpbnhocwaqkzgfuoiglz",
+    "db:policies": "psql \"$(cat supabase/.temp/pooler-url)\" -c \"select tablename, policyname, cmd from pg_policies where schemaname = 'public' order by 1, 3\""
   },
   "private": true,
   "dependencies": {
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.89.0",
-    "next": "~16.0.1",
+    "next": "~16.5.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.8.0",
-    "@next/eslint-plugin-next": "^16.0.1",
+    "@next/eslint-plugin-next": "^16.5.3",
     "@nx/devkit": "22.3.1",
     "@nx/eslint": "22.3.1",
     "@nx/eslint-plugin": "22.3.1",
@@ -40,7 +45,7 @@
     "babel-jest": "^30.0.2",
     "dotenv": "^17.2.3",
     "eslint": "^9.8.0",
-    "eslint-config-next": "^16.0.1",
+    "eslint-config-next": "^16.5.3",
     "eslint-config-prettier": "^10.0.0",
     "eslint-plugin-import": "2.31.0",
     "eslint-plugin-jsx-a11y": "6.10.1",
