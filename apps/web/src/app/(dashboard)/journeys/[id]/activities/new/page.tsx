@@ -24,7 +24,7 @@ export default async function NewActivityPage({
   const [{ data: journey }, participants] = await Promise.all([
     supabase
       .from('journeys')
-      .select('currency, start_date, end_date')
+      .select('currency, timezone, start_date, end_date')
       .eq('id', id)
       .single(),
     loadJourneyParticipants(supabase, id),
@@ -35,6 +35,7 @@ export default async function NewActivityPage({
     <NewActivityView
       journeyId={id}
       currency={journey.currency}
+      timezone={journey.timezone}
       tripStart={journey.start_date}
       tripEnd={journey.end_date}
       initialDate={date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined}

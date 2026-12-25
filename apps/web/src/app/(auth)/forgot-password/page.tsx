@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowLeft, CheckCircle2, Plane } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -22,6 +22,15 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    // Set by /auth/callback when an email link fails.
+    if (new URLSearchParams(window.location.search).get('error') === 'link') {
+      setError(
+        "That reset link didn't work. It may have expired or been opened in a different browser. Request a new one below.",
+      );
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

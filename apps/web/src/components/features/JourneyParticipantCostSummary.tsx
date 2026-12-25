@@ -1,35 +1,46 @@
 import { formatCurrency } from '@/lib/currency';
-import { calculateTotals } from '@/lib/costs';
+import SettleUp from '@/components/features/SettleUp';
+import { calculateTotals, suggestTransfers } from '@/lib/costs';
 import type { ActivityCostEntry } from '@/lib/journey-data';
-import { Activity, Profile } from '@/types';
+import { Activity, Profile, Settlement } from '@/types';
 
 interface JourneyParticipantCostSummaryProps {
   activities: Activity[];
   activityCosts: ActivityCostEntry[];
   participants: Profile[];
+  settlements: Settlement[];
   currency: string;
+  journeyId: string;
+  currentUserId: string;
+  isOwner: boolean;
 }
 
 export default function JourneyParticipantCostSummary({
   activities,
   activityCosts,
   participants,
+  settlements,
   currency,
+  journeyId,
+  currentUserId,
+  isOwner,
 }: JourneyParticipantCostSummaryProps) {
   const participantTotals = calculateTotals(
     activities,
     activityCosts,
     participants,
+    settlements,
   );
 
   if (participantTotals.length === 0) {
     return null;
   }
 
-  const grandTotal = participantTotals.reduce((sum, p) => sum + p.total, 0);
-  const settlements = participantTotals.filter(
-    (participant) => Math.abs(participant.balance) > 0.01,
+  const grandTotal = participantTotals.reduce(
+    (sum, p) => sum + p.total + p.planned,
+    0,
   );
+  const withBalance = participantTotals.filter((p) => p.balance !== 0);
 
   return (
     <div className="space-y-3">
@@ -49,7 +60,15 @@ export default function JourneyParticipantCostSummary({
               </p>
             </div>
             <div className="shrink-0 text-sm font-semibold sm:text-base">
-              {formatCurrency(participant.total, currency)}
+              {formatCurrency(
+                participant.total + participant.planned,
+                currency,
+              )}
+              {participant.planned > 0 && (
+                <p className="text-right text-xs font-normal text-muted-foreground">
+                  {formatCurrency(participant.planned, currency)} not paid yet
+                </p>
+              )}
             </div>
           </div>
         ))}
@@ -62,14 +81,14 @@ export default function JourneyParticipantCostSummary({
           </p>
         </div>
       )}
-      {settlements.length > 0 && (
+      {withBalance.length > 0 && (
         <div className="rounded-lg bg-muted/40 p-3">
-          <h4 className="text-sm font-semibold">Estimated Balances</h4>
+          <h4 className="text-sm font-semibold">Balances</h4>
           <p className="mt-1 text-xs text-muted-foreground">
-            Based on each activity's selected payer.
+            From activities marked as paid, after repayments.
           </p>
           <div className="mt-3 space-y-2">
-            {settlements.map((participant) => (
+            {withBalance.map((participant) => (
               <div
                 key={participant.userId}
                 className="flex items-center justify-between gap-3 text-sm"
@@ -90,6 +109,18 @@ export default function JourneyParticipantCostSummary({
           </div>
         </div>
       )}
+      <SettleUp
+        journeyId={journeyId}
+        currency={currency}
+        currentUserId={currentUserId}
+        isOwner={isOwner}
+        participantIds={participants.map((p) => p.id)}
+        names={Object.fromEntries(
+          participantTotals.map((p) => [p.userId, p.name]),
+        )}
+        transfers={suggestTransfers(participantTotals)}
+        settlements={settlements}
+      />
     </div>
   );
 }

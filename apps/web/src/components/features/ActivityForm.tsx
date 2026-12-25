@@ -19,6 +19,7 @@ import DatePicker from '@/components/features/DatePicker';
 import ParticipantCostInput from '@/components/features/ParticipantCostInput';
 import ParticipantSelector from '@/components/features/ParticipantSelector';
 import { sumCosts } from '@/lib/costs';
+import { timezoneLabel } from '@/lib/trip-time';
 import { Profile, CostSplitType } from '@/types';
 
 export type ActivityCategory =
@@ -66,6 +67,8 @@ interface ActivityFormProps {
   participants: Profile[];
   currentUserId?: string;
   currency: string;
+  /** The trip's timezone; scheduled times are entered in it. */
+  timezone: string | null;
   /** Trip start/end (`yyyy-MM-dd`); activity dates are limited to this range. */
   tripStart?: string;
   tripEnd?: string;
@@ -88,6 +91,7 @@ export default function ActivityForm({
   participants,
   currentUserId,
   currency,
+  timezone,
   tripStart,
   tripEnd,
   loading,
@@ -249,6 +253,11 @@ export default function ActivityForm({
               className="w-28"
             />
           </div>
+          {timezone && (
+            <p className="text-xs text-muted-foreground">
+              Local time in {timezoneLabel(timezone)}
+            </p>
+          )}
         </div>
 
         <div className="space-y-2">
@@ -311,6 +320,9 @@ export default function ActivityForm({
               ))}
             </SelectContent>
           </Select>
+          <p className="text-xs text-muted-foreground">
+            Costs count toward balances once the activity is marked as paid.
+          </p>
         </div>
       )}
 

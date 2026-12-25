@@ -152,6 +152,13 @@ serve(async (req) => {
         throw participantError;
       }
 
+      // They may have been invited before they had an account.
+      await supabase
+        .from('pending_invites')
+        .delete()
+        .eq('journey_id', journeyId)
+        .eq('invitee_email', inviteeEmail);
+
       email = existingUserEmail({
         inviterName,
         inviteeName: existingProfile.full_name,

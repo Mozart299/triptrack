@@ -11,12 +11,7 @@ import {
   SidebarTrigger,
 } from '@/components/ui/sidebar';
 import { createClient } from '@/lib/supabase/server';
-
-function tripStatus(start: string, end: string, today: string): TripStatus {
-  if (today < start) return 'upcoming';
-  if (today > end) return 'past';
-  return 'active';
-}
+import { getJourneyTiming } from '@/lib/trip-dates';
 
 const STATUS_ORDER: Record<TripStatus, number> = {
   active: 0,
@@ -39,23 +34,27 @@ export default async function DashboardLayout({
     redirect('/login');
   }
 
-  const [{ data: journeys }, cookieStore] = await Promise.all([
-    supabase
-      .from('journeys')
-      .select('id, title, start_date, end_date')
-      .order('start_date', { ascending: true }),
-    cookies(),
-  ]);
+  const [{ data: journeys }, { data: profile }, cookieStore] =
+    await Promise.all([
+      supabase
+        .from('journeys')
+        .select('id, title, start_date, end_date, timezone')
+        .order('start_date', { ascending: true }),
+      supabase.from('profiles').select('full_name').eq('id', user.id).single(),
+      cookies(),
+    ]);
 
-  const today = new Date().toISOString().slice(0, 10);
   // Happening now first, then upcoming (soonest first), then past (latest first).
   const trips: SidebarTrip[] = (journeys ?? [])
-    .map((j) => ({
-      id: j.id,
-      title: j.title,
-      status: tripStatus(j.start_date, j.end_date, today),
-      start: j.start_date,
-    }))
+    .map((j) => {
+      const { isActive, isCompleted } = getJourneyTiming(j);
+      const status: TripStatus = isActive
+        ? 'active'
+        : isCompleted
+          ? 'past'
+          : 'upcoming';
+      return { id: j.id, title: j.title, status, start: j.start_date };
+    })
     .sort(
       (a, b) =>
         STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
@@ -70,7 +69,13 @@ export default async function DashboardLayout({
   return (
     <SidebarProvider defaultOpen={sidebarOpen}>
       <AppSidebar
-        user={{ email: user.email, user_metadata: user.user_metadata }}
+        user={{
+          email: user.email,
+          user_metadata: {
+            ...user.user_metadata,
+            full_name: profile?.full_name || user.user_metadata?.full_name,
+          },
+        }}
         trips={trips}
       />
       <SidebarInset>

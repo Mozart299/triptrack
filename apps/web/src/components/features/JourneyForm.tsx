@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { friendlyError } from '@/lib/errors';
+import { browserTimezone, listTimezones, timezoneLabel } from '@/lib/trip-time';
 
 interface JourneyFormData {
   title: string;
@@ -28,12 +29,16 @@ interface JourneyFormData {
   start_date: string;
   end_date: string;
   currency: string;
+  timezone: string | null;
 }
 
 interface JourneyFormProps {
   initialData?: JourneyFormData;
   journeyId?: string;
 }
+
+// Nothing to subscribe to: only the server/browser snapshot difference matters.
+const subscribeNoop = () => () => undefined;
 
 export default function JourneyForm({
   initialData,
@@ -48,6 +53,7 @@ export default function JourneyForm({
     description: initialData?.description || '',
     destination: initialData?.destination || '',
     currency: initialData?.currency || 'USD',
+    timezone: initialData?.timezone || null,
     start_date: initialData?.start_date
       ? new Date(initialData.start_date).toISOString().split('T')[0]
       : '',
@@ -57,6 +63,18 @@ export default function JourneyForm({
   });
 
   const isEditMode = !!initialData;
+  // Server and browser can know different timezones, so list them in the
+  // browser only. The saved one is always there.
+  const isBrowser = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const savedTimezone = initialData?.timezone ?? undefined;
+  const timezones = useMemo(() => {
+    if (isBrowser) return listTimezones(savedTimezone);
+    return savedTimezone ? [savedTimezone] : [];
+  }, [isBrowser, savedTimezone]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +83,12 @@ export default function JourneyForm({
 
     if (!formData.start_date || !formData.end_date) {
       setError('Please choose a start date and an end date.');
+      setLoading(false);
+      return;
+    }
+
+    if (!isEditMode && !formData.timezone) {
+      setError("Please choose the destination's timezone.");
       setLoading(false);
       return;
     }
@@ -108,6 +132,22 @@ export default function JourneyForm({
 
         if (updateError) throw updateError;
 
+        if (
+          formData.timezone &&
+          formData.timezone !== (initialData.timezone ?? null)
+        ) {
+          // Also moves the activities, so their clock times stay the same.
+          const { error: timezoneError } = await supabase.rpc(
+            'set_journey_timezone',
+            {
+              p_journey_id: journeyId,
+              p_timezone: formData.timezone,
+              p_previous_timezone: browserTimezone(),
+            },
+          );
+          if (timezoneError) throw timezoneError;
+        }
+
         toast.success('Trip updated');
         router.push(`/journeys/${journeyId}`);
       } else {
@@ -121,6 +161,7 @@ export default function JourneyForm({
             start_date: formData.start_date,
             end_date: formData.end_date,
             currency: formData.currency,
+            timezone: formData.timezone,
             status: 'planning',
           })
           .select()
@@ -230,6 +271,37 @@ export default function JourneyForm({
       </div>
 
       <div className="space-y-2">
+        <Label htmlFor="timezone">Destination Timezone *</Label>
+        {/* Native: typing a city to jump to it stays reliable with 400+ options. */}
+        <select
+          id="timezone"
+          value={formData.timezone ?? ''}
+          onChange={(e) =>
+            setFormData((prev) => ({
+              ...prev,
+              timezone: e.target.value || null,
+            }))
+          }
+          required={!isEditMode}
+          className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+        >
+          <option value="" disabled>
+            Choose the nearest city
+          </option>
+          {timezones.map((timezone) => (
+            <option key={timezone} value={timezone}>
+              {timezoneLabel(timezone)}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-muted-foreground">
+          {isEditMode
+            ? 'Activities keep their clock times: 9:00 stays 9:00.'
+            : 'Activity times are shown in this timezone for everyone.'}
+        </p>
+      </div>
+
+      <div className="space-y-2">
         <Label htmlFor="currency">Currency *</Label>
         <Select
           value={formData.currency}
@@ -249,6 +321,12 @@ export default function JourneyForm({
             ))}
           </SelectContent>
         </Select>
+        {isEditMode && formData.currency !== initialData.currency && (
+          <p className="text-xs text-amber-700">
+            Existing amounts won&apos;t be converted. They&apos;ll keep the same
+            numbers in {formData.currency}.
+          </p>
+        )}
       </div>
 
       <div className="space-y-2">

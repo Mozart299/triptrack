@@ -1,3 +1,5 @@
+import { tripDayKey } from '@/lib/trip-time';
+
 const DAY_MS = 1000 * 60 * 60 * 24;
 
 export function parseDateOnly(date: string) {
@@ -25,16 +27,20 @@ export function daysBetween(start: Date, end: Date) {
 }
 
 export function daysUntil(date: Date, today = new Date()) {
-  return Math.ceil((startOfLocalDay(date).getTime() - startOfLocalDay(today).getTime()) / DAY_MS);
+  return Math.ceil(
+    (startOfLocalDay(date).getTime() - startOfLocalDay(today).getTime()) /
+      DAY_MS,
+  );
 }
 
 export function getJourneyTiming(
-  journey: { start_date: string; end_date: string },
+  journey: { start_date: string; end_date: string; timezone: string | null },
   today = new Date(),
 ) {
   const startDate = parseDateOnly(journey.start_date);
   const endDate = parseDateOnly(journey.end_date);
-  const currentDay = startOfLocalDay(today);
+  // Today's date at the destination, not on the server.
+  const currentDay = parseDateOnly(tripDayKey(today, journey.timezone));
   const isActive = currentDay >= startDate && currentDay <= endDate;
   const isCompleted = currentDay > endDate;
 

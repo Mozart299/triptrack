@@ -35,24 +35,18 @@ import {
 import { formerParticipant } from '@/lib/costs';
 import { friendlyError } from '@/lib/errors';
 import { saveActivity } from '@/lib/save-activity';
+import { toTripInputValue } from '@/lib/trip-time';
 
 interface EditActivityViewProps {
   journeyId: string;
   activity: Activity;
   currency: string;
+  timezone: string | null;
   tripStart: string;
   tripEnd: string;
   participants: Profile[];
   currentUserId: string;
   initialParticipantCosts: ParticipantCost[];
-}
-
-// Format a timestamp for a datetime-local input in the browser's timezone.
-function toLocalInputValue(timestamp: string | null): string {
-  if (!timestamp) return '';
-  const d = new Date(timestamp);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 // Nothing to subscribe to: only the server/browser snapshot difference matters.
@@ -62,6 +56,7 @@ export default function EditActivityView({
   journeyId,
   activity,
   currency,
+  timezone,
   tripStart,
   tripEnd,
   participants,
@@ -72,7 +67,7 @@ export default function EditActivityView({
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The scheduled time must be shown in the user's timezone, so the form
+  // Trips without a timezone show times in the user's own, so the form
   // renders in the browser only (the data is already loaded, so this is instant).
   const isBrowser = useSyncExternalStore(
     subscribeNoop,
@@ -85,7 +80,9 @@ export default function EditActivityView({
     title: activity.title,
     description: activity.description || '',
     location: activity.location || '',
-    scheduledAt: isBrowser ? toLocalInputValue(activity.scheduled_at) : '',
+    scheduledAt: isBrowser
+      ? toTripInputValue(activity.scheduled_at, timezone)
+      : '',
     category: (activity.category || 'other') as ActivityCategory,
     estimatedCost: activity.estimated_cost?.toString() || '',
     paidBy: activity.paid_by || activity.user_id,
@@ -125,6 +122,7 @@ export default function EditActivityView({
     const { error: activityError } = await saveActivity(supabase, {
       journeyId,
       activityId,
+      timezone,
       formData,
       participantCosts,
       selectedParticipants,
@@ -202,6 +200,7 @@ export default function EditActivityView({
                 participants={formParticipants}
                 currentUserId={currentUserId}
                 currency={currency}
+                timezone={timezone}
                 tripStart={tripStart}
                 tripEnd={tripEnd}
                 loading={loading || deleting}

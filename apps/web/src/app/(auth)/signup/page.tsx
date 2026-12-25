@@ -35,6 +35,12 @@ export default function SignupPage() {
       'email',
     );
     if (invitedEmail) setEmail(invitedEmail);
+    const redirect = new URLSearchParams(window.location.search).get(
+      'redirect',
+    );
+    if (redirect) {
+      setLoginHref(`/login?redirect=${encodeURIComponent(redirect)}`);
+    }
   }, []);
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -75,11 +81,6 @@ export default function SignupPage() {
     } else {
       setMessage(
         `Account created! We sent a confirmation link to ${email}. Open it to finish signing up.`,
-      );
-      setLoginHref(
-        redirectParam
-          ? `/login?redirect=${encodeURIComponent(redirectParam)}`
-          : '/login',
       );
       setLoading(false);
     }
@@ -174,7 +175,7 @@ export default function SignupPage() {
               <p className="text-sm text-muted-foreground">
                 Already have an account?{' '}
                 <Link
-                  href="/login"
+                  href={loginHref}
                   className="font-medium text-primary underline-offset-4 hover:underline"
                 >
                   Sign in

@@ -58,15 +58,19 @@ erDiagram
     activities ||--o{ activity_participant_costs : "individual split"
     profiles ||--o{ activity_participant_costs : owes
     journeys ||--o{ expenses : has
+    journeys ||--o{ settlements : has
+    journeys ||--o{ pending_invites : has
 ```
 
 | Table | Holds |
 |---|---|
 | `profiles` | One row per user, created by the `on_auth_user_created` trigger when someone signs up |
-| `journeys` | Title, destination, dates, owner (`user_id`) and `currency` (including UGX) |
+| `journeys` | Title, destination, dates, owner (`user_id`), `currency` (including UGX) and the destination's `timezone` |
 | `journey_participants` | Membership, with `role` `owner` or `participant`. Unique per journey and user |
 | `activities` | Schedule, location, category, check-in state, and cost: `estimated_cost`, `cost_split_type` (`equal`, `individual`, `none`), `split_participants`, `paid_by`, `cost_paid` |
 | `activity_participant_costs` | Per-person amounts when an activity uses an `individual` split |
+| `settlements` | Repayments between two travelers (`from_user`, `to_user`, `amount`) |
+| `pending_invites` | Invitations to people without an account yet, with the token used by `/invite/accept` |
 | `expenses` | A general expense table. The main cost flow uses activities instead |
 
 ## 3. Who can see what
@@ -77,9 +81,14 @@ Access is enforced in PostgreSQL, not in the app. Because the browser holds only
 |---|---|---|
 | `journeys` | Owner or participant | Owner only |
 | `journey_participants` | People on the journey | Owner adds and removes |
-| `activities`, `expenses` | Owner or participant of the journey | Anyone on the journey creates; only the creator edits or deletes |
-| `activity_participant_costs` | People on the journey | People on the journey |
-| `profiles` | Everyone (`USING (true)`), so names can be shown on shared trips | Own row only |
+| `activities` | Owner or participant of the journey | Anyone on the journey creates; the creator or the journey owner edits or deletes |
+| `activity_participant_costs` | People on the journey | The activity's creator or the journey owner |
+| `settlements` | People on the journey | The payer or the receiver records their own; the owner records any. The recorder or the owner deletes |
+| `pending_invites` | Journey owner. Invitees see their own through `get_my_pending_invites()` | Created by the Edge Function; the owner cancels |
+| `expenses` | Owner or participant of the journey | Anyone on the journey creates; only the creator edits or deletes |
+| `profiles` | Yourself and people you share a journey with | Own `full_name` and `avatar_url` only. `email` is locked because invites look people up by it |
+
+Activities are saved through the `save_activity()` function, which stores the activity and its cost split in one transaction. It runs with the caller's rights, so these policies still apply.
 
 Policies that need to look up membership call `SECURITY DEFINER` helpers such as `is_journey_participant()`. Querying `journey_participants` from inside its own policy would recurse; the helper runs with the definer's rights and breaks the loop.
 
@@ -104,26 +113,33 @@ sequenceDiagram
         EF->>PG: Insert journey_participants (participant)
         EF->>RS: "You've been invited to {trip}" + trip link
     else No account yet
-        EF->>RS: "Join TripTrack" + signup link
+        EF->>PG: Upsert pending_invites (token)
+        EF->>RS: "Join TripTrack" + signup link with the token
     end
     EF-->>UI: {userExists, participantAdded, emailId}
 ```
 
-`/invite/accept?token=…` is the second half of a token-based flow: it looks up the token in `pending_invites`, requires a signed-in user, adds them as a participant, and deletes the invite.
+`/invite/accept?token=…` is the second half of the flow for new users: it looks up the token in `pending_invites`, requires a signed-in user with the invited email, adds them as a participant, and deletes the invite. If they lose the link, the dashboard also lists invites sent to their confirmed email.
 
 ## 5. Splitting costs
 
-Balances are computed in the browser from the activities already loaded (`JourneyParticipantCostSummary.tsx`). For each activity with a cost:
+Balances are computed in `lib/costs.ts` from the activities already loaded. For each activity with a cost:
 
-- **Equal:** divide `estimated_cost` by the number of people in `split_participants`, and charge each of them that share.
+- **Equal:** divide `estimated_cost` between the people in `split_participants`, in whole cents.
 - **Individual:** charge each person the amount in `activity_participant_costs`.
+- **Paid or planned:** only activities marked as paid (`cost_paid`) create debts. The rest are shown as planned.
 - **Payer:** credit the full cost to `paid_by`, or to the activity's creator on older rows where `paid_by` is empty.
 
-Each participant's balance is what they paid minus what they used. A positive balance means they get money back, negative means they owe, and the balances on a journey sum to zero. TripTrack shows these balances but doesn't yet suggest who should pay whom.
+Each person's balance is what they paid, plus repayments they made, minus repayments they received, minus their share. Balances on a journey sum to zero. People removed from the trip stay in the calculation as "Former traveler" while costs involve them. `suggestTransfers()` works out who should pay whom, and marking one as repaid adds a row to `settlements`.
+
+### Activity times
+
+`scheduled_at` is stored as an instant and always entered and shown in the journey's `timezone` (`lib/trip-time.ts`). Older journeys without one use each viewer's timezone until the owner sets it. `set_journey_timezone()` changes it and moves the activities, so 9:00 stays 9:00.
 
 ## 6. Known limitations
 
-- **Invitations for new users are only half built.** Nothing in this repo writes to `pending_invites`, and the table isn't in `supabase-schema.sql`. A new user gets a signup email but isn't added to the journey after signing up; the owner has to invite them again.
-- **Balances are computed client-side.** There's no database view or function for them, so every page that needs balances repeats the calculation over the loaded rows.
+- **Balances are computed in the app.** There's no database view or function for them, so every page that needs balances repeats the calculation over the loaded rows.
+- **Repayments are for the suggested amount.** Partial repayments can't be entered in the app yet.
+- **Invites have no rate limit.**
 - **Amounts are `NUMERIC(10,2)`.** That covers about UGX 99 million per activity, which is enough for trips but not a general-purpose ledger.
 - **No offline support, push notifications or receipt uploads** yet.

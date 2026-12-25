@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, CalendarDays, MapPin, Plane, Plus } from 'lucide-react';
 import MoneySummary from '@/components/features/MoneySummary';
+import PendingInvites from '@/components/features/PendingInvites';
 import TodayPlan from '@/components/features/TodayPlan';
 import TripCard, {
   formatTripDates,
@@ -15,21 +16,23 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import type { ActivityCostEntry } from '@/lib/journey-data';
+import type { ActivityCostEntry, MyInvite } from '@/lib/journey-data';
 import type { TripSummary } from '@/lib/trips';
-import type { Activity, Profile } from '@/types';
+import type { Activity, Profile, Settlement } from '@/types';
 
 export interface FeaturedTripData {
   trip: TripSummary;
   activities: Activity[];
   activityCosts: ActivityCostEntry[];
   participants: Profile[];
+  settlements: Settlement[];
   manageableIds: string[];
 }
 
 interface DashboardViewProps {
   userName: string;
   currentUserId: string;
+  invites: MyInvite[];
   featured: FeaturedTripData | null;
   otherTrips: TripSummary[];
 }
@@ -39,6 +42,7 @@ const MAX_OTHER_TRIPS = 3;
 export default function DashboardView({
   userName,
   currentUserId,
+  invites,
   featured,
   otherTrips,
 }: DashboardViewProps) {
@@ -68,6 +72,8 @@ export default function DashboardView({
         </Button>
       </div>
 
+      <PendingInvites invites={invites} />
+
       {featured ? (
         <>
           <FeaturedTripCard trip={featured.trip} />
@@ -93,6 +99,7 @@ export default function DashboardView({
                 <TodayPlan
                   journeyId={featured.trip.id}
                   currency={featured.trip.currency}
+                  timezone={featured.trip.timezone}
                   activities={featured.activities}
                   activityCosts={featured.activityCosts}
                   manageableIds={featured.manageableIds}
@@ -108,6 +115,7 @@ export default function DashboardView({
               activities={featured.activities}
               activityCosts={featured.activityCosts}
               participants={featured.participants}
+              settlements={featured.settlements}
             />
           </div>
         </>

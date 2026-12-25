@@ -13,6 +13,7 @@ import { getCategory } from '@/lib/categories';
 import { getActivityCost } from '@/lib/costs';
 import { formatCurrency } from '@/lib/currency';
 import type { ActivityCostEntry } from '@/lib/journey-data';
+import { toTripTime } from '@/lib/trip-time';
 import { cn } from '@/lib/utils';
 import type { Activity } from '@/types';
 
@@ -20,6 +21,7 @@ interface ItineraryItemProps {
   activity: Activity;
   journeyId: string;
   currency: string;
+  timezone: string | null;
   costs: ActivityCostEntry[];
   canManage: boolean;
   now: Date;
@@ -29,6 +31,7 @@ export default function ItineraryItem({
   activity,
   journeyId,
   currency,
+  timezone,
   costs,
   canManage,
   now,
@@ -36,7 +39,7 @@ export default function ItineraryItem({
   const [open, setOpen] = useState(false);
   const { icon: CategoryIcon } = getCategory(activity.category);
   const scheduledAt = activity.scheduled_at
-    ? new Date(activity.scheduled_at)
+    ? toTripTime(activity.scheduled_at, timezone)
     : null;
   const done = Boolean(activity.completed_at);
   const cost = getActivityCost(activity, costs);

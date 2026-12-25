@@ -4,7 +4,7 @@ import { calculateTotals } from '@/lib/costs';
 import { formatCurrency } from '@/lib/currency';
 import type { ActivityCostEntry } from '@/lib/journey-data';
 import { cn } from '@/lib/utils';
-import type { Activity, Profile } from '@/types';
+import type { Activity, Profile, Settlement } from '@/types';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -21,6 +21,7 @@ interface MoneySummaryProps {
   activities: Activity[];
   activityCosts: ActivityCostEntry[];
   participants: Profile[];
+  settlements: Settlement[];
 }
 
 /** The current user's position on a trip: their share, what they paid, and the balance. */
@@ -31,10 +32,16 @@ export default function MoneySummary({
   activities,
   activityCosts,
   participants,
+  settlements,
 }: MoneySummaryProps) {
-  const totals = calculateTotals(activities, activityCosts, participants);
+  const totals = calculateTotals(
+    activities,
+    activityCosts,
+    participants,
+    settlements,
+  );
   const me = totals.find((t) => t.userId === currentUserId);
-  const tripTotal = totals.reduce((sum, t) => sum + t.total, 0);
+  const tripTotal = totals.reduce((sum, t) => sum + t.total + t.planned, 0);
   const balance = me?.balance ?? 0;
   const settled = Math.abs(balance) < 0.01;
 
@@ -45,7 +52,7 @@ export default function MoneySummary({
           <Wallet className="size-4 text-muted-foreground" />
           Money
         </CardTitle>
-        <CardDescription>From split costs on this trip</CardDescription>
+        <CardDescription>From split costs marked as paid</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div
@@ -83,6 +90,24 @@ export default function MoneySummary({
             <dt className="text-muted-foreground">You paid</dt>
             <dd className="font-medium tabular-nums">
               {formatCurrency(me?.paid ?? 0, currency)}
+            </dd>
+          </div>
+          {me && me.repaid !== 0 && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">
+                {me.repaid > 0 ? 'You repaid' : 'Repaid to you'}
+              </dt>
+              <dd className="font-medium tabular-nums">
+                {formatCurrency(Math.abs(me.repaid), currency)}
+              </dd>
+            </div>
+          )}
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">
+              Still to come (your share)
+            </dt>
+            <dd className="font-medium tabular-nums">
+              {formatCurrency(me?.planned ?? 0, currency)}
             </dd>
           </div>
           <div className="flex justify-between gap-4 border-t pt-2">

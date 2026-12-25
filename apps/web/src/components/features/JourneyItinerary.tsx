@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ActivityCostEntry } from '@/lib/journey-data';
+import { tripDayKey } from '@/lib/trip-time';
 import { cn } from '@/lib/utils';
 import type { Activity } from '@/types';
 
@@ -23,6 +24,7 @@ interface JourneyItineraryProps {
   startDate: string;
   endDate: string;
   currency: string;
+  timezone: string | null;
   activities: Activity[];
   activityCosts: ActivityCostEntry[];
   /** IDs of activities the current user may change. */
@@ -38,11 +40,12 @@ interface DaySection {
 const DAY_KEY = 'yyyy-MM-dd';
 const subscribeNoop = () => () => undefined;
 
-/** Groups activities into one section per trip day (in the browser's timezone). */
+/** Groups activities into one section per trip day (in the trip's timezone). */
 function buildSections(
   activities: Activity[],
   startDate: string,
   endDate: string,
+  timezone: string | null,
 ): DaySection[] {
   const byDay = new Map<string, Activity[]>();
   const unscheduled: Activity[] = [];
@@ -52,7 +55,7 @@ function buildSections(
       unscheduled.push(activity);
       continue;
     }
-    const key = format(new Date(activity.scheduled_at), DAY_KEY);
+    const key = tripDayKey(activity.scheduled_at, timezone);
     byDay.set(key, [...(byDay.get(key) ?? []), activity]);
   }
 
@@ -88,11 +91,12 @@ export default function JourneyItinerary({
   startDate,
   endDate,
   currency,
+  timezone,
   activities,
   activityCosts,
   manageableIds,
 }: JourneyItineraryProps) {
-  // Days and times depend on the viewer's timezone, so render in the browser.
+  // Trips without a timezone use the viewer's, so render in the browser.
   const isBrowser = useSyncExternalStore(
     subscribeNoop,
     () => true,
@@ -110,9 +114,9 @@ export default function JourneyItinerary({
   }
 
   const now = new Date();
-  const todayKey = format(now, DAY_KEY);
+  const todayKey = tripDayKey(now, timezone);
   const tripStart = parseDateValue(startDate);
-  const sections = buildSections(activities, startDate, endDate);
+  const sections = buildSections(activities, startDate, endDate, timezone);
   const tripIsOn = sections.some((section) => section.key === todayKey);
   const manageable = new Set(manageableIds);
 
@@ -191,6 +195,7 @@ export default function JourneyItinerary({
                     activity={activity}
                     journeyId={journeyId}
                     currency={currency}
+                    timezone={timezone}
                     costs={activityCosts.filter(
                       (c) => c.activity_id === activity.id,
                     )}

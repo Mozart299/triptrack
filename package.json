@@ -6,7 +6,7 @@
     "dev": "nx dev web",
     "build": "nx build web",
     "seed:demo": "tsx scripts/seed-demo.ts",
-    "db:migrate": "psql \"$(cat supabase/.temp/pooler-url)\" -v ON_ERROR_STOP=1 -f supabase/migrations/atomic_activity_save_and_profile_lockdown.sql",
+    "db:migrate": "psql \"$(cat supabase/.temp/pooler-url)\" -v ON_ERROR_STOP=1 -f supabase/migrations/settlements_timezones_and_my_invites.sql",
     "deploy:functions": "supabase functions deploy send-journey-invite --project-ref hpbnhocwaqkzgfuoiglz",
     "db:policies": "psql \"$(cat supabase/.temp/pooler-url)\" -c \"select tablename, policyname, cmd from pg_policies where schemaname = 'public' order by 1, 3\""
   },

@@ -22,7 +22,7 @@ export default async function EditActivityPage({
     await Promise.all([
       supabase
         .from('journeys')
-        .select('currency, user_id, start_date, end_date')
+        .select('currency, timezone, user_id, start_date, end_date')
         .eq('id', id)
         .single(),
       supabase
@@ -46,10 +46,12 @@ export default async function EditActivityPage({
     notes?: string;
   }[] = [];
   if (activity.cost_split_type === 'individual') {
-    const { data: costs } = await supabase
+    const { data: costs, error: costsError } = await supabase
       .from('activity_participant_costs')
       .select('user_id, amount, notes')
       .eq('activity_id', activityId);
+    // Saving a form with missing costs would erase them.
+    if (costsError) throw costsError;
     initialParticipantCosts = (costs ?? []).map((c) => ({
       userId: c.user_id,
       amount: Number(c.amount),
@@ -62,6 +64,7 @@ export default async function EditActivityPage({
       journeyId={id}
       activity={activity}
       currency={journey.currency}
+      timezone={journey.timezone}
       tripStart={journey.start_date}
       tripEnd={journey.end_date}
       participants={participants}

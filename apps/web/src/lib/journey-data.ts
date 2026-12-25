@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { JourneyParticipantProfile, Profile } from '@/types';
+import type { JourneyParticipantProfile, Profile, Settlement } from '@/types';
 
 export interface ActivityCostEntry {
   activity_id: string;
@@ -30,10 +30,8 @@ export async function loadActivityCosts(
     )
     .in('activity_id', activityIds);
 
-  if (error) {
-    console.error('Failed to load activity costs', error);
-    return [];
-  }
+  // Missing costs would silently show wrong balances, so fail instead.
+  if (error) throw error;
 
   return ((data ?? []) as unknown as CostRow[]).map((cost) => ({
     activity_id: cost.activity_id,
@@ -52,10 +50,7 @@ export async function loadJourneyParticipants(
     p_journey_id: journeyId,
   });
 
-  if (error) {
-    console.error('Failed to load journey participants', error);
-    return [];
-  }
+  if (error) throw error;
 
   return ((data ?? []) as JourneyParticipantProfile[]).map((p) => ({
     id: p.user_id,
@@ -65,4 +60,41 @@ export async function loadJourneyParticipants(
     created_at: '',
     updated_at: '',
   }));
+}
+
+export async function loadSettlements(
+  supabase: SupabaseClient,
+  journeyId: string,
+): Promise<Settlement[]> {
+  const { data, error } = await supabase
+    .from('settlements')
+    .select('*')
+    .eq('journey_id', journeyId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return (data ?? []) as Settlement[];
+}
+
+export interface MyInvite {
+  token: string;
+  title: string;
+  destination: string;
+  start_date: string;
+  end_date: string;
+  invited_by_name: string | null;
+}
+
+/** Trips the signed-in user has been invited to but hasn't joined. */
+export async function loadMyInvites(
+  supabase: SupabaseClient,
+): Promise<MyInvite[]> {
+  const { data, error } = await supabase.rpc('get_my_pending_invites');
+
+  // The rest of the dashboard is still useful without these.
+  if (error) {
+    console.error('Failed to load invites', error);
+    return [];
+  }
+  return (data ?? []) as MyInvite[];
 }

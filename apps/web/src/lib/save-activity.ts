@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fromTripInputValue, type TripTimezone } from '@/lib/trip-time';
 import type {
   ActivityFormData,
   ParticipantCost,
@@ -8,6 +9,7 @@ interface SaveActivityInput {
   journeyId: string;
   /** Omit to create a new activity. */
   activityId?: string;
+  timezone: TripTimezone;
   formData: ActivityFormData;
   participantCosts: ParticipantCost[];
   selectedParticipants: string[];
@@ -19,6 +21,7 @@ export async function saveActivity(
   {
     journeyId,
     activityId,
+    timezone,
     formData,
     participantCosts,
     selectedParticipants,
@@ -32,7 +35,7 @@ export async function saveActivity(
       description: formData.description || null,
       location: formData.location || null,
       scheduled_at: formData.scheduledAt
-        ? new Date(formData.scheduledAt).toISOString()
+        ? fromTripInputValue(formData.scheduledAt, timezone)
         : null,
       category: formData.category,
       estimated_cost: formData.estimatedCost

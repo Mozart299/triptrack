@@ -45,6 +45,7 @@ async function seedDemoTrip(userId: string) {
       title: 'Nairobi Adventure 2025',
       description: '5-day adventure in Nairobi with friends - Dec 24-28, 2025',
       destination: 'Nairobi, Kenya',
+      timezone: 'Africa/Nairobi',
       start_date: '2025-12-24',
       end_date: '2025-12-28',
       status: 'planning',

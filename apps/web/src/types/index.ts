@@ -13,6 +13,8 @@ export type Expense = Database['public']['Tables']['expenses']['Row'];
 export type ExpenseInsert = Database['public']['Tables']['expenses']['Insert'];
 export type ExpenseUpdate = Database['public']['Tables']['expenses']['Update'];
 
+export type Settlement = Database['public']['Tables']['settlements']['Row'];
+
 export type JourneyParticipant = Database['public']['Tables']['journey_participants']['Row'];
 export type Profile = Database['public']['Tables']['profiles']['Row'];
 

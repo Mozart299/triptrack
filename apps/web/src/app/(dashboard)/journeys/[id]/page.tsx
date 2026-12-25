@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CalendarDays,
   Clock,
+  Globe,
   MapPin,
   Pencil,
   Plus,
@@ -20,10 +21,11 @@ import JourneyItinerary from '@/components/features/JourneyItinerary';
 import DeleteJourneyButton from '@/components/features/DeleteJourneyButton';
 import JourneyParticipantCostSummary from '@/components/features/JourneyParticipantCostSummary';
 import RemoveFromTripButton from '@/components/features/RemoveFromTripButton';
-import { loadActivityCosts } from '@/lib/journey-data';
+import { loadActivityCosts, loadSettlements } from '@/lib/journey-data';
 import { getActivityCost } from '@/lib/costs';
 import { formatCurrency } from '@/lib/currency';
 import { getJourneyTiming } from '@/lib/trip-dates';
+import { timezoneLabel } from '@/lib/trip-time';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -65,14 +67,19 @@ export default async function JourneyDetailPage({
     .eq('id', id)
     .single();
 
-  if (journeyError || !journey) {
+  // No matching row, or an ID that isn't a UUID.
+  if (journeyError && !['PGRST116', '22P02'].includes(journeyError.code)) {
+    throw journeyError;
+  }
+  if (!journey) {
     notFound();
   }
 
   const [
-    { data: activities },
-    { data: participantsData },
+    { data: activities, error: activitiesError },
+    { data: participantsData, error: participantsError },
     { data: pendingInvites },
+    settlements,
   ] = await Promise.all([
     supabase
       .from('activities')
@@ -100,7 +107,11 @@ export default async function JourneyDetailPage({
       .select('id, invitee_email, created_at')
       .eq('journey_id', id)
       .order('created_at', { ascending: false }),
+    loadSettlements(supabase, id),
   ]);
+  if (activitiesError) throw activitiesError;
+  if (participantsError) throw participantsError;
+
   const participants = (participantsData ?? []) as ParticipantWithProfile[];
   const activityCosts = await loadActivityCosts(
     supabase,
@@ -164,10 +175,29 @@ export default async function JourneyDetailPage({
               <Clock className="size-4" />
               Duration: {tripDuration} day{tripDuration !== 1 ? 's' : ''}
             </div>
+            {journey.timezone && (
+              <div className="flex items-center gap-1.5">
+                <Globe className="size-4" />
+                Times in {timezoneLabel(journey.timezone)}
+              </div>
+            )}
           </div>
 
           {journey.description && (
             <p className="text-muted-foreground">{journey.description}</p>
+          )}
+
+          {isOwner && !journey.timezone && (
+            <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              This trip has no timezone, so activity times can look different to
+              each traveler.{' '}
+              <Link
+                href={`/journeys/${id}/edit`}
+                className="font-medium underline underline-offset-4"
+              >
+                Set the destination&apos;s timezone
+              </Link>
+            </p>
           )}
 
           {!isCompleted && !isActive && daysUntil > 0 && (
@@ -244,6 +274,7 @@ export default async function JourneyDetailPage({
                 startDate={journey.start_date}
                 endDate={journey.end_date}
                 currency={journey.currency}
+                timezone={journey.timezone}
                 activities={activities ?? []}
                 activityCosts={activityCosts}
                 manageableIds={(activities ?? [])
@@ -347,7 +378,11 @@ export default async function JourneyDetailPage({
                       participants={participants
                         .map((p) => p.profiles)
                         .filter((p): p is Profile => p !== null)}
+                      settlements={settlements}
                       currency={journey.currency}
+                      journeyId={id}
+                      currentUserId={user.id}
+                      isOwner={isOwner}
                     />
                   </div>
                 </>

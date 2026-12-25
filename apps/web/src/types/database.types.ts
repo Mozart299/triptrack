@@ -23,6 +23,7 @@ export interface Database {
           status: 'planning' | 'active' | 'completed'
           cover_image_url: string | null
           currency: string
+          timezone: string | null
         }
         Insert: {
           id?: string
@@ -37,6 +38,7 @@ export interface Database {
           status?: 'planning' | 'active' | 'completed'
           cover_image_url?: string | null
           currency?: string
+          timezone?: string | null
         }
         Update: {
           id?: string
@@ -51,6 +53,36 @@ export interface Database {
           status?: 'planning' | 'active' | 'completed'
           cover_image_url?: string | null
           currency?: string
+          timezone?: string | null
+        }
+      }
+      settlements: {
+        Row: {
+          id: string
+          created_at: string
+          journey_id: string
+          from_user: string
+          to_user: string
+          amount: number
+          created_by: string
+        }
+        Insert: {
+          id?: string
+          created_at?: string
+          journey_id: string
+          from_user: string
+          to_user: string
+          amount: number
+          created_by: string
+        }
+        Update: {
+          id?: string
+          created_at?: string
+          journey_id?: string
+          from_user?: string
+          to_user?: string
+          amount?: number
+          created_by?: string
         }
       }
       activities: {

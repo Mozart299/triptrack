@@ -25,6 +25,7 @@ import { saveActivity } from '@/lib/save-activity';
 interface NewActivityViewProps {
   journeyId: string;
   currency: string;
+  timezone: string | null;
   tripStart: string;
   tripEnd: string;
   /** Pre-selected day (`yyyy-MM-dd`), e.g. from an itinerary day's Add link. */
@@ -36,6 +37,7 @@ interface NewActivityViewProps {
 export default function NewActivityView({
   journeyId,
   currency,
+  timezone,
   tripStart,
   tripEnd,
   initialDate,
@@ -66,6 +68,7 @@ export default function NewActivityView({
 
     const { error: activityError } = await saveActivity(supabase, {
       journeyId,
+      timezone,
       formData,
       participantCosts,
       selectedParticipants,
@@ -112,6 +115,7 @@ export default function NewActivityView({
               participants={participants}
               currentUserId={currentUserId}
               currency={currency}
+              timezone={timezone}
               tripStart={tripStart}
               tripEnd={tripEnd}
               loading={loading}

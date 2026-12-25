@@ -1,6 +1,10 @@
-import { calculateTotals, getActivityCost } from '../src/lib/costs';
+import {
+  calculateTotals,
+  getActivityCost,
+  suggestTransfers,
+} from '../src/lib/costs';
 import type { ActivityCostEntry } from '../src/lib/journey-data';
-import type { Activity, Profile } from '../src/types';
+import type { Activity, Profile, Settlement } from '../src/types';
 
 const person = (id: string) =>
   ({ id, full_name: id, email: `${id}@example.com` }) as Profile;
@@ -12,12 +16,18 @@ const activity = (overrides: Partial<Activity> = {}) =>
     paid_by: 'ann',
     estimated_cost: 300,
     cost_split_type: 'equal',
+    cost_paid: true,
     split_participants: ['ann', 'ben', 'cat'],
     ...overrides,
   }) as Activity;
 
 const cost = (user_id: string, amount: number) =>
   ({ activity_id: 'activity', user_id, amount }) as ActivityCostEntry;
+
+const repayment = (from_user: string, to_user: string, amount: number) =>
+  ({ from_user, to_user, amount }) as Settlement;
+
+const everyone = ['ann', 'ben', 'cat'].map(person);
 
 const balances = (totals: ReturnType<typeof calculateTotals>) =>
   Object.fromEntries(totals.map((t) => [t.userId, t.balance]));
@@ -60,6 +70,58 @@ describe('calculateTotals', () => {
       [person('ann')],
     );
     expect(balances(totals)).toEqual({ ann: 0 });
+  });
+});
+
+describe('paid and unpaid costs', () => {
+  it('shows unpaid costs as planned, not as debts', () => {
+    const totals = calculateTotals(
+      [activity({ cost_paid: false })],
+      [],
+      everyone,
+    );
+    expect(balances(totals)).toEqual({ ann: 0, ben: 0, cat: 0 });
+    expect(totals.map((t) => t.planned)).toEqual([100, 100, 100]);
+    expect(totals.map((t) => t.paid)).toEqual([0, 0, 0]);
+  });
+
+  it('splits uneven amounts without losing a cent', () => {
+    const totals = calculateTotals(
+      [activity({ estimated_cost: 100 })],
+      [],
+      everyone,
+    );
+    expect(totals.map((t) => t.total)).toEqual([33.34, 33.33, 33.33]);
+    expect(balances(totals)).toEqual({ ann: 66.66, ben: -33.33, cat: -33.33 });
+  });
+});
+
+describe('settling up', () => {
+  it('suggests payments that clear every balance once recorded', () => {
+    const activities = [
+      activity({ estimated_cost: 100 }),
+      activity({ estimated_cost: 50, paid_by: 'ben' }),
+    ];
+    const transfers = suggestTransfers(
+      calculateTotals(activities, [], everyone),
+    );
+    expect(transfers.length).toBeGreaterThan(0);
+
+    const after = calculateTotals(
+      activities,
+      [],
+      everyone,
+      transfers.map((t) => repayment(t.from, t.to, t.amount)),
+    );
+    expect(balances(after)).toEqual({ ann: 0, ben: 0, cat: 0 });
+    expect(suggestTransfers(after)).toEqual([]);
+  });
+
+  it('reduces a debt by a partial repayment', () => {
+    const totals = calculateTotals([activity()], [], everyone, [
+      repayment('ben', 'ann', 40),
+    ]);
+    expect(balances(totals)).toEqual({ ann: 160, ben: -60, cat: -100 });
   });
 });
 

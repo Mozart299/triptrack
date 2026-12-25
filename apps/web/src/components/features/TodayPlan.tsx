@@ -2,17 +2,18 @@
 
 import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { format } from 'date-fns';
 import { CalendarCheck, Plus } from 'lucide-react';
 import ItineraryItem from '@/components/features/ItineraryItem';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ActivityCostEntry } from '@/lib/journey-data';
+import { tripDayKey } from '@/lib/trip-time';
 import type { Activity } from '@/types';
 
 interface TodayPlanProps {
   journeyId: string;
   currency: string;
+  timezone: string | null;
   activities: Activity[];
   activityCosts: ActivityCostEntry[];
   manageableIds: string[];
@@ -26,12 +27,13 @@ const subscribeNoop = () => () => undefined;
 export default function TodayPlan({
   journeyId,
   currency,
+  timezone,
   activities,
   activityCosts,
   manageableIds,
   mode,
 }: TodayPlanProps) {
-  // "Today" depends on the viewer's timezone, so this renders in the browser.
+  // Trips without a timezone use the viewer's, so this renders in the browser.
   const isBrowser = useSyncExternalStore(
     subscribeNoop,
     () => true,
@@ -48,7 +50,7 @@ export default function TodayPlan({
   }
 
   const now = new Date();
-  const todayKey = format(now, 'yyyy-MM-dd');
+  const todayKey = tripDayKey(now, timezone);
   const scheduled = activities
     .filter((a) => a.scheduled_at)
     .sort((a, b) => (a.scheduled_at ?? '').localeCompare(b.scheduled_at ?? ''));
@@ -56,9 +58,7 @@ export default function TodayPlan({
   const shown =
     mode === 'today'
       ? scheduled.filter(
-          (a) =>
-            format(new Date(a.scheduled_at as string), 'yyyy-MM-dd') ===
-            todayKey,
+          (a) => tripDayKey(a.scheduled_at as string, timezone) === todayKey,
         )
       : scheduled.slice(0, NEXT_LIMIT);
   const manageable = new Set(manageableIds);
@@ -92,6 +92,7 @@ export default function TodayPlan({
           activity={activity}
           journeyId={journeyId}
           currency={currency}
+          timezone={timezone}
           costs={activityCosts.filter((c) => c.activity_id === activity.id)}
           canManage={manageable.has(activity.id)}
           now={now}

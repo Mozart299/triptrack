@@ -15,5 +15,12 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/login?error=Could+not+authenticate`);
+  // The link expired, was already used, or was opened in a different browser.
+  // Keep the destination, so an invite isn't lost when they sign in instead.
+  if (next === '/reset-password') {
+    return NextResponse.redirect(`${origin}/forgot-password?error=link`);
+  }
+  return NextResponse.redirect(
+    `${origin}/login?error=link&redirect=${encodeURIComponent(next)}`,
+  );
 }

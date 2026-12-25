@@ -15,6 +15,7 @@ export interface TripSummary {
   startDate: string;
   endDate: string;
   currency: string;
+  timezone: string | null;
   ownerId: string;
   status: TripStatus;
   /** Days until the trip starts (upcoming trips). */
@@ -34,6 +35,7 @@ interface TripRow {
   start_date: string;
   end_date: string;
   currency: string;
+  timezone: string | null;
   user_id: string;
   activities: { id: string; completed_at: string | null }[] | null;
   journey_participants:
@@ -62,15 +64,12 @@ export async function loadTripSummaries(
   now = new Date(),
 ): Promise<TripSummary[]> {
   const { data, error } = await supabase.from('journeys').select(
-    `id, title, destination, start_date, end_date, currency, user_id,
+    `id, title, destination, start_date, end_date, currency, timezone, user_id,
        activities (id, completed_at),
        journey_participants (profiles:user_id (full_name, email, avatar_url))`,
   );
 
-  if (error) {
-    console.error('Failed to load trips', error);
-    return [];
-  }
+  if (error) throw error;
 
   return ((data ?? []) as unknown as TripRow[])
     .map((row) => {
@@ -89,6 +88,7 @@ export async function loadTripSummaries(
         startDate: row.start_date,
         endDate: row.end_date,
         currency: row.currency,
+        timezone: row.timezone,
         ownerId: row.user_id,
         status,
         daysUntil: timing.daysUntil,

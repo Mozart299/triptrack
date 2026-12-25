@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AlertCircle, Plane } from 'lucide-react';
@@ -26,6 +26,15 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    // Set by /auth/callback when an email link fails.
+    if (new URLSearchParams(window.location.search).get('error') === 'link') {
+      setError(
+        "We couldn't sign you in from that link. If you've already confirmed your email, sign in below.",
+      );
+    }
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
