@@ -73,8 +73,7 @@ curl -i --location --request POST 'https://<project-ref>.supabase.co/functions/v
   --header 'Content-Type: application/json' \
   --data '{
     "journeyId": "some-uuid",
-    "inviteeEmail": "friend@example.com",
-    "inviterName": "John Doe"
+    "inviteeEmail": "friend@example.com"
   }'
 ```
 

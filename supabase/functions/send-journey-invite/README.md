@@ -53,7 +53,7 @@ supabase functions serve send-journey-invite --env-file .env.local
 curl -i --location --request POST 'http://localhost:54321/functions/v1/send-journey-invite' \
   --header 'Authorization: Bearer YOUR_ANON_KEY' \
   --header 'Content-Type: application/json' \
-  --data '{"journeyId":"xxx","inviteeEmail":"friend@example.com","inviterName":"John Doe"}'
+  --data '{"journeyId":"xxx","inviteeEmail":"friend@example.com"}'
 ```
 
 ## Email Templates
@@ -77,7 +77,6 @@ Both templates are:
 {
   journeyId: string;      // UUID of the journey
   inviteeEmail: string;   // Email address to invite
-  inviterName?: string;   // Name of person sending invite (optional)
 }
 ```
 
@@ -119,7 +118,7 @@ from: 'Your App <invites@yourdomain.com>'
 
 ### Customize Email Templates
 
-Edit the `emailHtml` and `emailText` variables in the function to match your branding.
+Edit `templates.ts`. Both emails share `emailLayout()`, which escapes every value it is given, so pass it plain text rather than HTML.
 
 ### Change App URL
 

@@ -41,16 +41,6 @@ export default function InviteParticipant({ journeyId }: InviteProps) {
     try {
       const supabase = createClient();
 
-      // Get current user info for the invitation
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('full_name')
-        .eq('id', user?.id)
-        .single();
-
       // Call the Edge Function to send invitation
       const { data, error } = await supabase.functions.invoke(
         'send-journey-invite',
@@ -58,7 +48,6 @@ export default function InviteParticipant({ journeyId }: InviteProps) {
           body: {
             journeyId,
             inviteeEmail: email.toLowerCase().trim(),
-            inviterName: profile?.full_name || 'A friend',
           },
         },
       );

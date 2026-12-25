@@ -96,7 +96,7 @@ sequenceDiagram
     participant PG as PostgreSQL
     participant RS as Resend
     O->>UI: Enter friend's email
-    UI->>EF: invoke {journeyId, inviteeEmail, inviterName} + user JWT
+    UI->>EF: invoke {journeyId, inviteeEmail} + user JWT
     EF->>PG: Verify the JWT, load the journey
     Note over EF: 401 if not signed in, 403 unless the caller owns the journey
     EF->>PG: Look up profile by email
