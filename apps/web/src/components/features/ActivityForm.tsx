@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import DatePicker from '@/components/features/DatePicker';
 import ParticipantCostInput from '@/components/features/ParticipantCostInput';
 import ParticipantSelector from '@/components/features/ParticipantSelector';
+import { sumCosts } from '@/lib/costs';
 import { Profile, CostSplitType } from '@/types';
 
 export type ActivityCategory =
@@ -129,9 +130,15 @@ export default function ActivityForm({
     e.preventDefault();
     setValidationError(null);
 
-    const estimatedCost = formData.estimatedCost
+    const enteredCost = formData.estimatedCost
       ? parseFloat(formData.estimatedCost)
       : 0;
+    // With individual costs and no estimate, the per-person amounts are the cost.
+    const estimatedCost =
+      enteredCost ||
+      (formData.costSplitType === 'individual'
+        ? sumCosts(participantCosts)
+        : 0);
 
     if (
       estimatedCost > 0 &&
@@ -177,6 +184,9 @@ export default function ActivityForm({
     onSubmit(
       {
         ...formData,
+        estimatedCost: estimatedCost
+          ? String(estimatedCost)
+          : formData.estimatedCost,
         paidBy: selectedPayer,
       },
       participantCosts,

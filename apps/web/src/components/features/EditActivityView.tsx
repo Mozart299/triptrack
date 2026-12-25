@@ -32,7 +32,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { formerParticipant } from '@/lib/costs';
 import { friendlyError } from '@/lib/errors';
+import { saveActivity } from '@/lib/save-activity';
 
 interface EditActivityViewProps {
   journeyId: string;
@@ -95,6 +97,21 @@ export default function EditActivityView({
       ? activity.split_participants || []
       : [];
 
+  // Keep people removed from the trip visible while this activity's costs
+  // involve them, so they can be reassigned.
+  const participantIds = new Set(participants.map((p) => p.id));
+  const formerIds = new Set(
+    [
+      initialData.paidBy,
+      ...initialSelectedParticipants,
+      ...initialParticipantCosts.map((c) => c.userId),
+    ].filter((id) => !participantIds.has(id)),
+  );
+  const formParticipants = [
+    ...participants,
+    ...[...formerIds].map(formerParticipant),
+  ];
+
   const handleSubmit = async (
     formData: ActivityFormData,
     participantCosts: ParticipantCost[],
@@ -105,26 +122,13 @@ export default function EditActivityView({
 
     const supabase = createClient();
 
-    const { error: activityError } = await supabase
-      .from('activities')
-      .update({
-        title: formData.title,
-        description: formData.description || null,
-        location: formData.location || null,
-        scheduled_at: formData.scheduledAt
-          ? new Date(formData.scheduledAt).toISOString()
-          : null,
-        category: formData.category,
-        estimated_cost: formData.estimatedCost
-          ? parseFloat(formData.estimatedCost)
-          : null,
-        paid_by: formData.paidBy || null,
-        notes: formData.notes || null,
-        cost_split_type: formData.costSplitType,
-        split_participants:
-          formData.costSplitType === 'equal' ? selectedParticipants : [],
-      })
-      .eq('id', activityId);
+    const { error: activityError } = await saveActivity(supabase, {
+      journeyId,
+      activityId,
+      formData,
+      participantCosts,
+      selectedParticipants,
+    });
 
     if (activityError) {
       setError(
@@ -135,39 +139,6 @@ export default function EditActivityView({
       );
       setLoading(false);
       return;
-    }
-
-    await supabase
-      .from('activity_participant_costs')
-      .delete()
-      .eq('activity_id', activityId);
-
-    if (formData.costSplitType === 'individual') {
-      const costsToInsert = participantCosts
-        .filter((c) => c.amount > 0)
-        .map((c) => ({
-          activity_id: activityId,
-          user_id: c.userId,
-          amount: c.amount,
-          notes: c.notes || null,
-        }));
-
-      if (costsToInsert.length > 0) {
-        const { error: costsError } = await supabase
-          .from('activity_participant_costs')
-          .insert(costsToInsert);
-
-        if (costsError) {
-          setError(
-            friendlyError(
-              costsError,
-              "Your changes were saved, but the cost split couldn't be updated. Please try again.",
-            ),
-          );
-          setLoading(false);
-          return;
-        }
-      }
     }
 
     router.push(`/journeys/${journeyId}`);
@@ -228,7 +199,7 @@ export default function EditActivityView({
                 initialData={initialData}
                 initialParticipantCosts={initialParticipantCosts}
                 initialSelectedParticipants={initialSelectedParticipants}
-                participants={participants}
+                participants={formParticipants}
                 currentUserId={currentUserId}
                 currency={currency}
                 tripStart={tripStart}

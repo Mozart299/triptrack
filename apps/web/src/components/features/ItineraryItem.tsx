@@ -10,6 +10,7 @@ import CheckInButton from '@/components/features/CheckInButton';
 import MarkActivityPaid from '@/components/features/MarkActivityPaid';
 import UndoCheckIn from '@/components/features/UndoCheckIn';
 import { getCategory } from '@/lib/categories';
+import { getActivityCost } from '@/lib/costs';
 import { formatCurrency } from '@/lib/currency';
 import type { ActivityCostEntry } from '@/lib/journey-data';
 import { cn } from '@/lib/utils';
@@ -38,8 +39,8 @@ export default function ItineraryItem({
     ? new Date(activity.scheduled_at)
     : null;
   const done = Boolean(activity.completed_at);
-  const hasCost =
-    activity.estimated_cost != null && activity.estimated_cost > 0;
+  const cost = getActivityCost(activity, costs);
+  const hasCost = cost > 0;
   const canCheckIn = !done && (!scheduledAt || scheduledAt <= now);
   const detailsId = `activity-${activity.id}-details`;
 
@@ -93,7 +94,7 @@ export default function ItineraryItem({
                 )}
               >
                 <Wallet className="size-3" />
-                {formatCurrency(activity.estimated_cost ?? 0, currency)}
+                {formatCurrency(cost, currency)}
                 {activity.cost_paid && ' · Paid'}
               </span>
             )}

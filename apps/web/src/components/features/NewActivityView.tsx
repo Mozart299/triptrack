@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { friendlyError } from '@/lib/errors';
+import { saveActivity } from '@/lib/save-activity';
 
 interface NewActivityViewProps {
   journeyId: string;
@@ -63,29 +64,12 @@ export default function NewActivityView({
       return;
     }
 
-    const { data: activity, error: activityError } = await supabase
-      .from('activities')
-      .insert({
-        journey_id: journeyId,
-        user_id: user.id,
-        paid_by: formData.paidBy || user.id,
-        title: formData.title,
-        description: formData.description || null,
-        location: formData.location || null,
-        scheduled_at: formData.scheduledAt
-          ? new Date(formData.scheduledAt).toISOString()
-          : null,
-        category: formData.category,
-        estimated_cost: formData.estimatedCost
-          ? parseFloat(formData.estimatedCost)
-          : null,
-        notes: formData.notes || null,
-        cost_split_type: formData.costSplitType,
-        split_participants:
-          formData.costSplitType === 'equal' ? selectedParticipants : [],
-      })
-      .select()
-      .single();
+    const { error: activityError } = await saveActivity(supabase, {
+      journeyId,
+      formData,
+      participantCosts,
+      selectedParticipants,
+    });
 
     if (activityError) {
       setError(
@@ -96,38 +80,6 @@ export default function NewActivityView({
       );
       setLoading(false);
       return;
-    }
-
-    if (
-      formData.costSplitType === 'individual' &&
-      activity &&
-      participantCosts.length > 0
-    ) {
-      const costsToInsert = participantCosts
-        .filter((c) => c.amount > 0)
-        .map((c) => ({
-          activity_id: activity.id,
-          user_id: c.userId,
-          amount: c.amount,
-          notes: c.notes || null,
-        }));
-
-      if (costsToInsert.length > 0) {
-        const { error: costsError } = await supabase
-          .from('activity_participant_costs')
-          .insert(costsToInsert);
-
-        if (costsError) {
-          setError(
-            friendlyError(
-              costsError,
-              "The activity was added, but its cost split couldn't be saved. Open the activity and try again.",
-            ),
-          );
-          setLoading(false);
-          return;
-        }
-      }
     }
 
     router.push(`/journeys/${journeyId}`);

@@ -21,6 +21,7 @@ import DeleteJourneyButton from '@/components/features/DeleteJourneyButton';
 import JourneyParticipantCostSummary from '@/components/features/JourneyParticipantCostSummary';
 import RemoveFromTripButton from '@/components/features/RemoveFromTripButton';
 import { loadActivityCosts } from '@/lib/journey-data';
+import { getActivityCost } from '@/lib/costs';
 import { formatCurrency } from '@/lib/currency';
 import { getJourneyTiming } from '@/lib/trip-dates';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -207,8 +208,15 @@ export default async function JourneyDetailPage({
             <div className="text-xs text-muted-foreground">Budget</div>
             <div className="mt-1 text-lg font-semibold leading-tight">
               {formatCurrency(
-                activities?.reduce((s, a) => s + (a.estimated_cost || 0), 0) ||
+                (activities ?? []).reduce(
+                  (sum, a) =>
+                    sum +
+                    getActivityCost(
+                      a,
+                      activityCosts.filter((c) => c.activity_id === a.id),
+                    ),
                   0,
+                ),
                 journey.currency,
               )}
             </div>
